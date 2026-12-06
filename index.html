@@ -144,7 +144,7 @@
       <div class="pharmacies-panel">
         <h1>📍 Аптеки рядом</h1>
         <div class="address-search">
-          <input type="text" id="addressInput" placeholder="Город или адрес (например, Стамбул)" autocomplete="off">
+          <input type="text" id="addressInput" placeholder="Город или адрес (например, Сланцы)" autocomplete="off">
           <button class="btn-address" id="findByAddressBtn">Найти по адресу</button>
         </div>
         <div class="divider-label">— или используйте GPS —</div>
@@ -565,12 +565,11 @@
         return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
       }
 
-      // ===== УЛУЧШЕНИЕ 1: Геокодирование адреса — сначала Nominatim, потом Photon =====
+      // ===== Геокодирование адреса: сначала Nominatim, потом Photon =====
       async function geocodeAddress(query) {
-        // 1. Nominatim (точнее определяет номера домов)
         try {
           const url = 'https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(query) + '&limit=1';
-          const res = await fetch(url, { headers: { 'Accept-Language': 'ru,en' } });
+          const res = await fetch(url);
           if (res.ok) {
             const data = await res.json();
             if (Array.isArray(data) && data.length > 0) {
@@ -585,7 +584,6 @@
         } catch (e) {
           console.warn('Nominatim недоступен, переключаемся на Photon:', e);
         }
-        // 2. Photon fallback
         try {
           const url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=1';
           const response = await fetch(url);
@@ -605,40 +603,35 @@
         }
       }
 
-      // ===== УЛУЧШЕНИЕ 2: Каскадный Overpass (2 зеркала) + Photon по 8 ключам =====
-      async function fetchOverpassFromHost(host, query) {
-        const url = host + '/api/interpreter?data=' + encodeURIComponent(query);
-        const controller = new AbortController();
-        const t = setTimeout(() => controller.abort(), 10000);
-        try {
-          const res = await fetch(url, { signal: controller.signal });
-          clearTimeout(t);
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          return await res.json();
-        } catch (err) {
-          clearTimeout(t);
-          throw err;
-        }
-      }
-
+      // ===== Каскадный Overpass: 3 зеркала последовательно, радиус 3000 м =====
       async function fetchOverpass(query) {
-        const hosts = [
+        const mirrors = [
           'https://overpass-api.de',
-          'https://overpass.kumi.systems'
+          'https://overpass.kumi.systems',
+          'https://maps.mail.ru/osm/tools/overpass'
         ];
         let lastError = null;
-        for (let i = 0; i < hosts.length; i++) {
+        for (let i = 0; i < mirrors.length; i++) {
+          const host = mirrors[i];
+          const url = host + '/api/interpreter?data=' + encodeURIComponent(query);
           try {
-            const data = await fetchOverpassFromHost(hosts[i], query);
-            return { data, host: hosts[i] };
+            // Строго GET без заголовков — без Content-Type, без OPTIONS
+            const res = await fetch(url, { method: 'GET', mode: 'cors' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            if (data && Array.isArray(data.elements)) {
+              return { data, host };
+            }
+            throw new Error('Некорректный ответ');
           } catch (e) {
             lastError = e;
-            console.warn(`Overpass зеркало ${i+1}/${hosts.length} (${hosts[i]}) не ответило:`, e.message || e);
+            console.warn(`Overpass зеркало ${i+1}/${mirrors.length} (${host}) не ответило:`, e.message || e);
           }
         }
         throw lastError || new Error('Все зеркала Overpass недоступны');
       }
 
+      // ===== Photon fallback: 13 ключевых слов параллельно в bbox ±0.03 =====
       async function fetchPhotonMulti(lat, lng) {
         const d = 0.03;
         const minLon = (lng - d).toFixed(5);
@@ -647,7 +640,10 @@
         const maxLat = (lat + d).toFixed(5);
         const bbox = `${minLon},${minLat},${maxLon},${maxLat}`;
 
-        const keywords = ['аптека','pharmacy','eczane','farmacia','apotheke','Озерки','Горздрав','Невис'];
+        const keywords = [
+          'аптека','pharmacy','eczane','farmacia','apotheke',
+          'Озерки','Горздрав','Невис','фармакор','лекоптторг','апрель','здравсити','столички'
+        ];
         const urls = keywords.map(k =>
           `https://photon.komoot.io/api/?q=${encodeURIComponent(k)}&lat=${lat}&lon=${lng}&limit=15&bbox=${bbox}`
         );
@@ -667,7 +663,7 @@
             if (!coords || coords.length < 2) return;
             const pLng = coords[0], pLat = coords[1];
             const dist = haversine(lat, lng, pLat, pLng);
-            if (dist > 5000) return; // в пределах bbox (±~3.3 км по диагонали)
+            if (dist > 5000) return;
             const key = pLat.toFixed(5) + ',' + pLng.toFixed(5);
             if (seen.has(key)) return;
             seen.add(key);
@@ -698,11 +694,11 @@
         let pharmacies = [];
         let source = '';
 
-        // Шаг 1: Overpass (2 зеркала последовательно)
+        // Шаг 1: Overpass — 3 зеркала последовательно
         try {
-          const query = `[out:json][timeout:10];(node["amenity"="pharmacy"](around:2000,${lat},${lng});way["amenity"="pharmacy"](around:2000,${lat},${lng}););out center;`;
+          const query = `[out:json][timeout:12];(node["amenity"="pharmacy"](around:3000,${lat},${lng});way["amenity"="pharmacy"](around:3000,${lat},${lng}););out center;`;
           const { data, host } = await fetchOverpass(query);
-          const elements = (data && data.elements) ? data.elements : [];
+          const elements = data.elements || [];
           pharmacies = elements
             .map(el => {
               const pLat = el.lat ?? el.center?.lat;
@@ -724,10 +720,10 @@
             .sort((a, b) => a.distance - b.distance);
           if (pharmacies.length > 0) source = 'Overpass (' + host.replace('https://','') + ')';
         } catch (e) {
-          console.warn('Оба зеркала Overpass недоступны, переключаемся на Photon:', e);
+          console.warn('Все зеркала Overpass недоступны, переключаемся на Photon:', e);
         }
 
-        // Шаг 2: Photon fallback по 8 ключевым словам
+        // Шаг 2: Photon fallback по 13 ключам
         if (pharmacies.length === 0) {
           pharmacyStatus.textContent = `Overpass не дал результатов, ищем через Photon...`;
           pharmacies = await fetchPhotonMulti(lat, lng);
