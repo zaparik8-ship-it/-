@@ -104,6 +104,20 @@
     .loader { display: inline-block; width: 20px; height: 20px; border: 3px solid rgba(255,255,255,0.3); border-radius: 50%; border-top-color: #fff; animation: spin .8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
     .search-hint { font-size: .85rem; color: var(--text-secondary); text-align: center; padding: 24px 16px; }
+
+    /* Стили для окна благодарности */
+    .thanks-modal .thanks-emoji { font-size: 2.6rem; text-align: center; margin-bottom: 12px; }
+    .thanks-modal h2 { justify-content: center; text-align: center; }
+    .thanks-modal .btn-thanks-go {
+      width: 100%; padding: 16px; background: linear-gradient(135deg, #f5a623, #f7d774);
+      color: #4a3000; border: none; border-radius: 14px; font-size: 1.05rem; font-weight: 700;
+      cursor: pointer; transition: opacity .2s; margin-bottom: 10px;
+    }
+    .thanks-modal .btn-thanks-go:active { opacity: .8; }
+    .thanks-modal .btn-cancel {
+      width: 100%; padding: 12px; background: transparent; color: var(--text-secondary);
+      border: none; border-radius: 12px; font-size: .95rem; font-weight: 500; cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -117,6 +131,16 @@
         Перед покупкой и применением любого препарата обязательно проконсультируйтесь с врачом или фармацевтом.
       </p>
       <button class="btn-accept" id="acceptDisclaimer">Я прочитал(а) и принимаю условия</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay hidden" id="thanksModal">
+    <div class="modal thanks-modal">
+      <div class="thanks-emoji">❤️</div>
+      <h2>Спасибо!</h2>
+      <p>Если приложение выручило вас в поездке, вы можете поддержать автора добрым словом или подарком в Telegram!</p>
+      <button class="btn-thanks-go" id="thanksGoBtn">Перейти и поблагодарить</button>
+      <button class="btn-cancel" id="thanksCancelBtn">Закрыть</button>
     </div>
   </div>
 
@@ -159,8 +183,7 @@
       <div class="favorites-panel">
         <h1>💊 Моя аптечка</h1>
         <div id="favoritesList"></div>
-        <a class="btn-thanks" href="https://t.me" target="_blank" rel="noopener noreferrer">❤️ Поблагодарить автора</a>
-        <p style="font-size:0.8rem; color:var(--text-secondary); text-align:center; margin-top:10px;">Открыть Telegram и отправить звёзды / подарок</p>
+        <button class="btn-thanks" id="thanksBtn">❤️ Поблагодарить автора</button>
       </div>
     </div>
   </div>
@@ -174,6 +197,11 @@
   <script>
     (function() {
       'use strict';
+
+      // ===== НАСТРОЙКА: замените на свою реальную ссылку =====
+      // Для Telegram-профиля/подарка: 'https://t.me/your_username'
+      // Для звёзд/подарка: ссылка из Telegram
+      const THANKS_LINK = 'ВАША_ССЫЛКА';
 
       function safeGetItem(key) {
         try { return localStorage.getItem(key); } catch(e) { console.warn('localStorage недоступен (get):', e); return null; }
@@ -201,6 +229,36 @@
       acceptBtn.addEventListener('click', function() {
         safeSetItem(DISCLAIMER_KEY, 'true'); modal.classList.add('hidden');
         if (tg) tg.HapticFeedback?.impactOccurred('light');
+      });
+
+      // ===== Окно благодарности =====
+      const thanksModal = document.getElementById('thanksModal');
+      const thanksBtn = document.getElementById('thanksBtn');
+      const thanksGoBtn = document.getElementById('thanksGoBtn');
+      const thanksCancelBtn = document.getElementById('thanksCancelBtn');
+
+      thanksBtn.addEventListener('click', function() {
+        thanksModal.classList.remove('hidden');
+        if (tg) tg.HapticFeedback?.impactOccurred('light');
+      });
+      thanksCancelBtn.addEventListener('click', function() {
+        thanksModal.classList.add('hidden');
+      });
+      thanksGoBtn.addEventListener('click', function() {
+        const link = THANKS_LINK;
+        if (tg) {
+          // Внутренняя t.me-ссылка — openTelegramLink; внешняя — openLink
+          if (typeof tg.openTelegramLink === 'function' && /^https?:\/\/t\.me\//i.test(link)) {
+            tg.openTelegramLink(link);
+          } else if (typeof tg.openLink === 'function') {
+            tg.openLink(link);
+          } else {
+            window.open(link, '_blank');
+          }
+        } else {
+          window.open(link, '_blank');
+        }
+        thanksModal.classList.add('hidden');
       });
 
       // ===== БАЗА ПРЕПАРАТОВ: 176 строго OTC =====
@@ -565,7 +623,6 @@
         return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
       }
 
-      // ===== Геокодирование адреса: сначала Nominatim, потом Photon =====
       async function geocodeAddress(query) {
         try {
           const url = 'https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(query) + '&limit=1';
@@ -603,7 +660,6 @@
         }
       }
 
-      // ===== Каскадный Overpass: 3 зеркала последовательно, радиус 3000 м =====
       async function fetchOverpass(query) {
         const mirrors = [
           'https://overpass-api.de',
@@ -615,7 +671,6 @@
           const host = mirrors[i];
           const url = host + '/api/interpreter?data=' + encodeURIComponent(query);
           try {
-            // Строго GET без заголовков — без Content-Type, без OPTIONS
             const res = await fetch(url, { method: 'GET', mode: 'cors' });
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const data = await res.json();
@@ -631,7 +686,6 @@
         throw lastError || new Error('Все зеркала Overpass недоступны');
       }
 
-      // ===== Photon fallback: 13 ключевых слов параллельно в bbox ±0.03 =====
       async function fetchPhotonMulti(lat, lng) {
         const d = 0.03;
         const minLon = (lng - d).toFixed(5);
@@ -694,7 +748,6 @@
         let pharmacies = [];
         let source = '';
 
-        // Шаг 1: Overpass — 3 зеркала последовательно
         try {
           const query = `[out:json][timeout:12];(node["amenity"="pharmacy"](around:3000,${lat},${lng});way["amenity"="pharmacy"](around:3000,${lat},${lng}););out center;`;
           const { data, host } = await fetchOverpass(query);
@@ -723,7 +776,6 @@
           console.warn('Все зеркала Overpass недоступны, переключаемся на Photon:', e);
         }
 
-        // Шаг 2: Photon fallback по 13 ключам
         if (pharmacies.length === 0) {
           pharmacyStatus.textContent = `Overpass не дал результатов, ищем через Photon...`;
           pharmacies = await fetchPhotonMulti(lat, lng);
