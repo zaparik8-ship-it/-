@@ -78,7 +78,34 @@
     .btn-find-pharmacies:active { opacity: .8; }
     .btn-find-pharmacies:disabled { opacity: .5; cursor: not-allowed; }
     .divider-label { font-size: .8rem; color: var(--text-secondary); text-align: center; text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
+
+    /* Обёртка карты — для позиционирования кнопки «Моё местоположение» */
+    .map-wrapper { position: relative; }
     #map-container { width: 100%; height: 320px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: var(--surface); }
+
+    /* Кнопка «Моё местоположение» */
+    .btn-locate {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      z-index: 1000;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 10px rgba(0,0,0,0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform .15s, background .2s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn-locate:active { transform: scale(.92); }
+    .btn-locate svg { width: 22px; height: 22px; display: block; }
+    .btn-locate.loading svg { animation: spin 1s linear infinite; }
+
     .pharmacy-list { display: flex; flex-direction: column; gap: 10px; }
     .pharmacy-item { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .pharmacy-item .info { flex: 1; min-width: 0; }
@@ -172,7 +199,21 @@
         </div>
         <div class="divider-label">— или используйте GPS —</div>
         <button class="btn-find-pharmacies" id="findPharmaciesBtn">🧭 Найти аптеки рядом</button>
-        <div id="map-container"></div>
+
+        <div class="map-wrapper">
+          <div id="map-container"></div>
+          <button class="btn-locate" id="locateBtn" title="Моё местоположение" aria-label="Моё местоположение">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="12" cy="12" r="3.5" stroke="currentColor" stroke-width="2"/>
+              <circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2" opacity="0.55"/>
+              <line x1="12" y1="1.5" x2="12" y2="4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <line x1="12" y1="19.5" x2="12" y2="22.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <line x1="1.5" y1="12" x2="4.5" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <line x1="19.5" y1="12" x2="22.5" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+
         <p class="status-text" id="pharmacyStatus"></p>
         <div class="pharmacy-list" id="pharmacyList"></div>
       </div>
@@ -197,7 +238,6 @@
     (function() {
       'use strict';
 
-      // ===== Ссылка на канал проекта =====
       const THANKS_LINK = 'https://t.me/pharma_helper_club';
 
       function safeGetItem(key) {
@@ -243,10 +283,8 @@
       });
       thanksGoBtn.addEventListener('click', function() {
         if (tg && typeof tg.openTelegramLink === 'function') {
-          // Внутри Telegram — открываем через нативный метод
           tg.openTelegramLink(THANKS_LINK);
         } else {
-          // В обычном браузере — новая вкладка
           window.open(THANKS_LINK, '_blank');
         }
         thanksModal.classList.add('hidden');
@@ -568,11 +606,15 @@
       let map = null;
       let mapMarkers = [];
       let markerGroup = null;
+      let userMarker = null;
+      let userLatLng = null; // {lat, lng} — текущая геопозиция пользователя (если уже определяли)
+
       const findBtn = document.getElementById('findPharmaciesBtn');
       const pharmacyStatus = document.getElementById('pharmacyStatus');
       const pharmacyList = document.getElementById('pharmacyList');
       const addressInput = document.getElementById('addressInput');
       const findByAddressBtn = document.getElementById('findByAddressBtn');
+      const locateBtn = document.getElementById('locateBtn');
       const DEFAULT_CENTER = [55.751244, 37.618423];
       const DEFAULT_ZOOM = 4;
 
@@ -606,6 +648,24 @@
         mapMarkers.push(marker);
         return marker;
       }
+
+      // Маркер «Вы здесь»
+      function updateUserMarker(lat, lng) {
+        if (!map) return;
+        userLatLng = { lat, lng };
+        if (userMarker) {
+          userMarker.setLatLng([lat, lng]);
+        } else {
+          const icon = L.divIcon({
+            className: 'user-location-icon',
+            html: '<div style="width:18px;height:18px;border-radius:50%;background:#2b7a4b;border:3px solid #fff;box-shadow:0 0 0 3px rgba(43,122,75,0.35);"></div>',
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
+          });
+          userMarker = L.marker([lat, lng], { icon }).addTo(map).bindPopup('Вы здесь');
+        }
+      }
+
       function haversine(lat1, lon1, lat2, lon2) {
         const R = 6371000;
         const dLat = (lat2 - lat1) * Math.PI / 180;
@@ -729,6 +789,23 @@
         return out.sort((a, b) => a.distance - b.distance);
       }
 
+      // ===== Умное расширение радиуса: 1000 → 2000 → 3000 =====
+      function pickBySmartRadius(pharmacies) {
+        // pharmacies уже отсортированы по возрастанию distance
+        if (pharmacies.length === 0) return { picked: [], radius: 0 };
+
+        const within = (r) => pharmacies.filter(p => p.distance <= r);
+
+        let picked = within(1000);
+        if (picked.length >= 5) return { picked, radius: 1000 };
+
+        picked = within(2000);
+        if (picked.length >= 5) return { picked, radius: 2000 };
+
+        picked = within(3000);
+        return { picked, radius: 3000 };
+      }
+
       async function searchPharmaciesAt(lat, lng, label) {
         ensureMapInitialized();
         setMapView(lat, lng, 15);
@@ -736,14 +813,14 @@
         pharmacyList.innerHTML = '';
         pharmacyStatus.textContent = `Ищем аптеки рядом с «${label}»...`;
 
-        let pharmacies = [];
+        let allPharmacies = [];
         let source = '';
 
         try {
           const query = `[out:json][timeout:12];(node["amenity"="pharmacy"](around:3000,${lat},${lng});way["amenity"="pharmacy"](around:3000,${lat},${lng}););out center;`;
           const { data, host } = await fetchOverpass(query);
           const elements = data.elements || [];
-          pharmacies = elements
+          allPharmacies = elements
             .map(el => {
               const pLat = el.lat ?? el.center?.lat;
               const pLng = el.lon ?? el.center?.lon;
@@ -762,25 +839,33 @@
             })
             .filter(Boolean)
             .sort((a, b) => a.distance - b.distance);
-          if (pharmacies.length > 0) source = 'Overpass (' + host.replace('https://','') + ')';
+          if (allPharmacies.length > 0) source = 'Overpass (' + host.replace('https://','') + ')';
         } catch (e) {
           console.warn('Все зеркала Overpass недоступны, переключаемся на Photon:', e);
         }
 
-        if (pharmacies.length === 0) {
+        if (allPharmacies.length === 0) {
           pharmacyStatus.textContent = `Overpass не дал результатов, ищем через Photon...`;
-          pharmacies = await fetchPhotonMulti(lat, lng);
-          if (pharmacies.length > 0) source = 'Photon';
+          allPharmacies = await fetchPhotonMulti(lat, lng);
+          if (allPharmacies.length > 0) source = 'Photon';
         }
 
-        if (pharmacies.length === 0) {
+        if (allPharmacies.length === 0) {
           pharmacyStatus.textContent = `😕 Аптеки рядом с «${label}» не найдены. Попробуйте поиск по адресу или другое место.`;
           return;
         }
 
-        pharmacyStatus.textContent = `Найдено аптек: ${pharmacies.length} (${source})`;
+        // ===== Умное расширение радиуса =====
+        const { picked, radius } = pickBySmartRadius(allPharmacies);
 
-        pharmacies.forEach(p => {
+        if (picked.length === 0) {
+          pharmacyStatus.textContent = `😕 Аптеки рядом с «${label}» не найдены в радиусе 3000 м.`;
+          return;
+        }
+
+        pharmacyStatus.textContent = `Найдено аптек: ${picked.length} в радиусе ${radius} м (${source})`;
+
+        picked.forEach(p => {
           const dist = Math.round(p.distance);
           addMarker(p.lat, p.lng, p.name, dist);
 
@@ -802,11 +887,61 @@
           pharmacyList.appendChild(item);
         });
 
+        // fitBounds только по отобранным аптекам
         if (map && markerGroup) {
           map.fitBounds(markerGroup.getBounds(), { padding: new L.Point(30, 30), maxZoom: 16 });
         }
       }
 
+      // ===== Кнопка «Моё местоположение» на карте =====
+      locateBtn.addEventListener('click', function() {
+        ensureMapInitialized();
+        if (!map) return;
+
+        if (tg) tg.HapticFeedback?.impactOccurred('light');
+
+        // 1. Если координаты пользователя уже известны — плавно летим к ним
+        if (userLatLng) {
+          map.flyTo([userLatLng.lat, userLatLng.lng], 16, { duration: 0.8 });
+          if (userMarker) userMarker.openPopup();
+          return;
+        }
+
+        // 2. Иначе — запрашиваем GPS
+        if (!navigator.geolocation) {
+          if (tg) tg.showAlert?.('Геолокация не поддерживается вашим браузером.');
+          else alert('Геолокация не поддерживается вашим браузером.');
+          return;
+        }
+
+        locateBtn.classList.add('loading');
+        navigator.geolocation.getCurrentPosition(
+          function(position) {
+            locateBtn.classList.remove('loading');
+            const lat = position.coords.latitude;
+            const lng = position.coords.longitude;
+            updateUserMarker(lat, lng);
+            map.flyTo([lat, lng], 16, { duration: 0.8 });
+            if (userMarker) userMarker.openPopup();
+            if (tg) tg.HapticFeedback?.impactOccurred('success');
+          },
+          function(error) {
+            locateBtn.classList.remove('loading');
+            let msg = 'Не удалось определить местоположение: ';
+            switch (error.code) {
+              case error.PERMISSION_DENIED: msg += 'доступ к геолокации запрещён.'; break;
+              case error.POSITION_UNAVAILABLE: msg += 'информация недоступна.'; break;
+              case error.TIMEOUT: msg += 'таймаут запроса.'; break;
+              default: msg += 'неизвестная ошибка.';
+            }
+            if (tg) tg.showAlert?.(msg);
+            else alert(msg);
+          },
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+        );
+      });
+
+      // ===== Поиск по GPS =====
       findBtn.addEventListener('click', function() {
         ensureMapInitialized();
         if (!navigator.geolocation) { pharmacyStatus.textContent = '❌ Геолокация не поддерживается вашим браузером.'; return; }
@@ -816,7 +951,10 @@
         pharmacyList.innerHTML = '';
         navigator.geolocation.getCurrentPosition(
           async function(position) {
-            try { await searchPharmaciesAt(position.coords.latitude, position.coords.longitude, 'вашего местоположения'); }
+            const lat = position.coords.latitude;
+            const lng = position.coords.longitude;
+            updateUserMarker(lat, lng);
+            try { await searchPharmaciesAt(lat, lng, 'вашего местоположения'); }
             finally { findBtn.disabled = false; findBtn.innerHTML = '🧭 Найти аптеки рядом'; }
           },
           function(error) {
