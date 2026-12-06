@@ -565,9 +565,49 @@
         return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
       }
 
-      // ===== Overpass: официальный сервер, encodeURIComponent, таймаут 10 с =====
-      async function fetchOverpassOfficial(query) {
-        const url = 'https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(query);
+      // ===== УЛУЧШЕНИЕ 1: Геокодирование адреса — сначала Nominatim, потом Photon =====
+      async function geocodeAddress(query) {
+        // 1. Nominatim (точнее определяет номера домов)
+        try {
+          const url = 'https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(query) + '&limit=1';
+          const res = await fetch(url, { headers: { 'Accept-Language': 'ru,en' } });
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data) && data.length > 0) {
+              const item = data[0];
+              const lat = parseFloat(item.lat);
+              const lng = parseFloat(item.lon);
+              if (isFinite(lat) && isFinite(lng)) {
+                return { lat, lng, displayName: item.display_name || query };
+              }
+            }
+          }
+        } catch (e) {
+          console.warn('Nominatim недоступен, переключаемся на Photon:', e);
+        }
+        // 2. Photon fallback
+        try {
+          const url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=1';
+          const response = await fetch(url);
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          const data = await response.json();
+          if (!data || !data.features || data.features.length === 0) return null;
+          const feature = data.features[0];
+          const coords = feature.geometry && feature.geometry.coordinates;
+          if (!coords || coords.length < 2) return null;
+          const lng = coords[0], lat = coords[1];
+          const props = feature.properties || {};
+          const nameParts = [props.name, props.street, props.housenumber, props.city, props.state, props.country].filter(Boolean);
+          return { lat, lng, displayName: nameParts.slice(0, 4).join(', ') || query };
+        } catch (e) {
+          console.error('Photon тоже не ответил:', e);
+          return null;
+        }
+      }
+
+      // ===== УЛУЧШЕНИЕ 2: Каскадный Overpass (2 зеркала) + Photon по 8 ключам =====
+      async function fetchOverpassFromHost(host, query) {
+        const url = host + '/api/interpreter?data=' + encodeURIComponent(query);
         const controller = new AbortController();
         const t = setTimeout(() => controller.abort(), 10000);
         try {
@@ -581,8 +621,25 @@
         }
       }
 
-      // ===== Photon fallback: два параллельных запроса (q=аптека и q=pharmacy) в bbox ±0.03 =====
-      async function fetchPhotonInBbox(lat, lng) {
+      async function fetchOverpass(query) {
+        const hosts = [
+          'https://overpass-api.de',
+          'https://overpass.kumi.systems'
+        ];
+        let lastError = null;
+        for (let i = 0; i < hosts.length; i++) {
+          try {
+            const data = await fetchOverpassFromHost(hosts[i], query);
+            return { data, host: hosts[i] };
+          } catch (e) {
+            lastError = e;
+            console.warn(`Overpass зеркало ${i+1}/${hosts.length} (${hosts[i]}) не ответило:`, e.message || e);
+          }
+        }
+        throw lastError || new Error('Все зеркала Overpass недоступны');
+      }
+
+      async function fetchPhotonMulti(lat, lng) {
         const d = 0.03;
         const minLon = (lng - d).toFixed(5);
         const minLat = (lat - d).toFixed(5);
@@ -590,18 +647,19 @@
         const maxLat = (lat + d).toFixed(5);
         const bbox = `${minLon},${minLat},${maxLon},${maxLat}`;
 
-        const urls = [
-          `https://photon.komoot.io/api/?q=${encodeURIComponent('аптека')}&lat=${lat}&lon=${lng}&limit=30&bbox=${bbox}`,
-          `https://photon.komoot.io/api/?q=pharmacy&lat=${lat}&lon=${lng}&limit=30&bbox=${bbox}`
-        ];
+        const keywords = ['аптека','pharmacy','eczane','farmacia','apotheke','Озерки','Горздрав','Невис'];
+        const urls = keywords.map(k =>
+          `https://photon.komoot.io/api/?q=${encodeURIComponent(k)}&lat=${lat}&lon=${lng}&limit=15&bbox=${bbox}`
+        );
 
-        const responses = await Promise.allSettled(urls.map(u => fetch(u).then(r => r.ok ? r.json() : Promise.reject('HTTP ' + r.status)).catch(e => { console.warn('Photon запрос не удался:', e); return null; })));
+        const results = await Promise.allSettled(
+          urls.map(u => fetch(u).then(r => r.ok ? r.json() : Promise.reject('HTTP ' + r.status)).catch(e => { console.warn('Photon запрос не удался:', e); return null; }))
+        );
 
-        const MAX_DIST = 3000;
         const seen = new Set();
-        const result = [];
+        const out = [];
 
-        responses.forEach(res => {
+        results.forEach(res => {
           if (res.status !== 'fulfilled' || !res.value) return;
           const feats = res.value.features || [];
           feats.forEach(f => {
@@ -609,7 +667,7 @@
             if (!coords || coords.length < 2) return;
             const pLng = coords[0], pLat = coords[1];
             const dist = haversine(lat, lng, pLat, pLng);
-            if (dist > MAX_DIST) return;
+            if (dist > 5000) return; // в пределах bbox (±~3.3 км по диагонали)
             const key = pLat.toFixed(5) + ',' + pLng.toFixed(5);
             if (seen.has(key)) return;
             seen.add(key);
@@ -617,7 +675,7 @@
             const street = props.street || '';
             const housenumber = props.housenumber || '';
             const addr = [street, housenumber].filter(Boolean).join(' ');
-            result.push({
+            out.push({
               name: props.name || 'Аптека',
               address: addr,
               lat: pLat,
@@ -627,10 +685,9 @@
           });
         });
 
-        return result.sort((a, b) => a.distance - b.distance);
+        return out.sort((a, b) => a.distance - b.distance);
       }
 
-      // ===== Каскадный поиск аптек =====
       async function searchPharmaciesAt(lat, lng, label) {
         ensureMapInitialized();
         setMapView(lat, lng, 15);
@@ -641,10 +698,10 @@
         let pharmacies = [];
         let source = '';
 
-        // Шаг 1: официальный Overpass
+        // Шаг 1: Overpass (2 зеркала последовательно)
         try {
           const query = `[out:json][timeout:10];(node["amenity"="pharmacy"](around:2000,${lat},${lng});way["amenity"="pharmacy"](around:2000,${lat},${lng}););out center;`;
-          const data = await fetchOverpassOfficial(query);
+          const { data, host } = await fetchOverpass(query);
           const elements = (data && data.elements) ? data.elements : [];
           pharmacies = elements
             .map(el => {
@@ -665,15 +722,15 @@
             })
             .filter(Boolean)
             .sort((a, b) => a.distance - b.distance);
-          if (pharmacies.length > 0) source = 'Overpass';
+          if (pharmacies.length > 0) source = 'Overpass (' + host.replace('https://','') + ')';
         } catch (e) {
-          console.warn('Overpass недоступен, переключаемся на Photon:', e);
+          console.warn('Оба зеркала Overpass недоступны, переключаемся на Photon:', e);
         }
 
-        // Шаг 2: Photon fallback
+        // Шаг 2: Photon fallback по 8 ключевым словам
         if (pharmacies.length === 0) {
           pharmacyStatus.textContent = `Overpass не дал результатов, ищем через Photon...`;
-          pharmacies = await fetchPhotonInBbox(lat, lng);
+          pharmacies = await fetchPhotonMulti(lat, lng);
           if (pharmacies.length > 0) source = 'Photon';
         }
 
@@ -682,7 +739,7 @@
           return;
         }
 
-        pharmacyStatus.textContent = `Найдено аптек: ${pharmacies.length} (${source}${source ? ', ' : ''}${label})`;
+        pharmacyStatus.textContent = `Найдено аптек: ${pharmacies.length} (${source})`;
 
         pharmacies.forEach(p => {
           const dist = Math.round(p.distance);
@@ -706,7 +763,6 @@
           pharmacyList.appendChild(item);
         });
 
-        // ===== fitBounds: все маркеры в кадр =====
         if (map && markerGroup) {
           map.fitBounds(markerGroup.getBounds(), { padding: new L.Point(30, 30), maxZoom: 16 });
         }
@@ -739,21 +795,6 @@
           { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
         );
       });
-
-      async function geocodeAddress(query) {
-        const url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=1';
-        const response = await fetch(url);
-        if (!response.ok) throw new Error('Ошибка геокодирования Photon');
-        const data = await response.json();
-        if (!data || !data.features || data.features.length === 0) return null;
-        const feature = data.features[0];
-        const coords = feature.geometry?.coordinates;
-        if (!coords || coords.length < 2) return null;
-        const lng = coords[0], lat = coords[1];
-        const props = feature.properties || {};
-        const nameParts = [props.name, props.street, props.city, props.state, props.country].filter(Boolean);
-        return { lat, lng, displayName: nameParts.slice(0, 3).join(', ') || query };
-      }
 
       findByAddressBtn.addEventListener('click', async function() {
         const query = addressInput.value.trim();
