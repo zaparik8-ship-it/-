@@ -105,7 +105,6 @@
     @keyframes spin { to { transform: rotate(360deg); } }
     .search-hint { font-size: .85rem; color: var(--text-secondary); text-align: center; padding: 24px 16px; }
 
-    /* Стили для окна благодарности */
     .thanks-modal .thanks-emoji { font-size: 2.6rem; text-align: center; margin-bottom: 12px; }
     .thanks-modal h2 { justify-content: center; text-align: center; }
     .thanks-modal .btn-thanks-go {
@@ -198,10 +197,8 @@
     (function() {
       'use strict';
 
-      // ===== НАСТРОЙКА: замените на свою реальную ссылку =====
-      // Для Telegram-профиля/подарка: 'https://t.me/your_username'
-      // Для звёзд/подарка: ссылка из Telegram
-      const THANKS_LINK = 'ВАША_ССЫЛКА';
+      // ===== Ссылка на канал проекта =====
+      const THANKS_LINK = 'https://t.me/pharma_helper_club';
 
       function safeGetItem(key) {
         try { return localStorage.getItem(key); } catch(e) { console.warn('localStorage недоступен (get):', e); return null; }
@@ -245,18 +242,12 @@
         thanksModal.classList.add('hidden');
       });
       thanksGoBtn.addEventListener('click', function() {
-        const link = THANKS_LINK;
-        if (tg) {
-          // Внутренняя t.me-ссылка — openTelegramLink; внешняя — openLink
-          if (typeof tg.openTelegramLink === 'function' && /^https?:\/\/t\.me\//i.test(link)) {
-            tg.openTelegramLink(link);
-          } else if (typeof tg.openLink === 'function') {
-            tg.openLink(link);
-          } else {
-            window.open(link, '_blank');
-          }
+        if (tg && typeof tg.openTelegramLink === 'function') {
+          // Внутри Telegram — открываем через нативный метод
+          tg.openTelegramLink(THANKS_LINK);
         } else {
-          window.open(link, '_blank');
+          // В обычном браузере — новая вкладка
+          window.open(THANKS_LINK, '_blank');
         }
         thanksModal.classList.add('hidden');
       });
