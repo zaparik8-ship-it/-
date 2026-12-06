@@ -556,11 +556,11 @@
         return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
       }
 
-      // ===== Overpass: только официальный сервер, таймаут 6 с =====
+      // ===== Overpass: официальный сервер, полный URL с encodeURIComponent, таймаут 10 с =====
       async function fetchOverpassOfficial(query) {
         const url = 'https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(query);
         const controller = new AbortController();
-        const t = setTimeout(() => controller.abort(), 6000);
+        const t = setTimeout(() => controller.abort(), 10000);
         try {
           const res = await fetch(url, { signal: controller.signal });
           clearTimeout(t);
@@ -572,12 +572,20 @@
         }
       }
 
-      // ===== Photon fallback: два запроса, фильтр 5 км =====
-      async function fetchPhotonPharmacies(lat, lng) {
+      // ===== Photon fallback: строго внутри bbox (delta=0.025 ~ 2.5 км) =====
+      async function fetchPhotonInBbox(lat, lng) {
+        const delta = 0.025;
+        const minLng = (lng - delta).toFixed(6);
+        const minLat = (lat - delta).toFixed(6);
+        const maxLng = (lng + delta).toFixed(6);
+        const maxLat = (lat + delta).toFixed(6);
+        const bbox = `${minLng},${minLat},${maxLng},${maxLat}`;
+
         const queries = [
-          `https://photon.komoot.io/api/?q=pharmacy&lat=${lat}&lon=${lng}&limit=15`,
-          `https://photon.komoot.io/api/?q=apotheke&lat=${lat}&lon=${lng}&limit=15`
+          `https://photon.komoot.io/api/?q=pharmacy&bbox=${bbox}&limit=20`,
+          `https://photon.komoot.io/api/?bbox=${bbox}&limit=20`
         ];
+
         const MAX_DIST = 5000;
         const seen = new Set();
         const result = [];
@@ -608,7 +616,6 @@
           } catch (e) {
             console.warn('Photon запрос не удался:', q, e);
           }
-          if (result.length >= 8) break;
         }
         return result.sort((a, b) => a.distance - b.distance);
       }
@@ -623,9 +630,9 @@
 
         let pharmacies = [];
 
-        // Шаг 1: официальный Overpass, таймаут 6 с
+        // Шаг 1: официальный Overpass, радиус 2000 м, таймаут 10 с
         try {
-          const query = `[out:json][timeout:6];(node["amenity"="pharmacy"](around:1500,${lat},${lng});way["amenity"="pharmacy"](around:1500,${lat},${lng}););out center;`;
+          const query = `[out:json][timeout:10];(node["amenity"="pharmacy"](around:2000,${lat},${lng});way["amenity"="pharmacy"](around:2000,${lat},${lng}););out center;`;
           const data = await fetchOverpassOfficial(query);
           const elements = (data && data.elements) ? data.elements : [];
           pharmacies = elements
@@ -647,10 +654,10 @@
           console.warn('Overpass недоступен, переключаемся на Photon:', e);
         }
 
-        // Шаг 2: Photon fallback, если Overpass ничего не дал
+        // Шаг 2: Photon fallback внутри bbox (delta=0.025)
         if (pharmacies.length === 0) {
           pharmacyStatus.textContent = `Overpass не ответил, ищем через Photon...`;
-          pharmacies = await fetchPhotonPharmacies(lat, lng);
+          pharmacies = await fetchPhotonInBbox(lat, lng);
         }
 
         if (pharmacies.length === 0) {
