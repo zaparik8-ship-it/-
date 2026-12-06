@@ -4,645 +4,110 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Аптечка путешественника</title>
-  <!-- Telegram WebApp -->
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    /* ----- Сброс и базовые переменные ----- */
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
-    }
-
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif; }
     :root {
-      --bg: #ffffff;
-      --surface: #f8f9fa;
-      --card: #ffffff;
-      --text: #1a1a1a;
-      --text-secondary: #5f6368;
-      --primary: #2b7a4b;
-      --primary-light: #e6f2ed;
-      --border: #e0e0e0;
-      --shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
-      --radius: 16px;
-      --nav-height: 64px;
+      --bg: #ffffff; --surface: #f8f9fa; --card: #ffffff; --text: #1a1a1a;
+      --text-secondary: #5f6368; --primary: #2b7a4b; --primary-light: #e6f2ed;
+      --border: #e0e0e0; --shadow: 0 2px 12px rgba(0,0,0,0.08); --radius: 16px; --nav-height: 64px;
     }
-
     body.dark {
-      --bg: #121212;
-      --surface: #1e1e1e;
-      --card: #1e1e1e;
-      --text: #e8e8e8;
-      --text-secondary: #aaaaaa;
-      --primary: #4caf7a;
-      --primary-light: #1e3a2b;
-      --border: #333333;
-      --shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
-    }
-
-    body {
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      -webkit-tap-highlight-color: transparent;
-      transition: background 0.2s, color 0.2s;
-    }
-
-    /* ----- Модальное окно дисклеймера ----- */
-    .modal-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.6);
-      backdrop-filter: blur(4px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 10000;
-      padding: 20px;
-      animation: fadeIn 0.3s ease;
-    }
-
-    .modal-overlay.hidden {
-      display: none;
-    }
-
-    .modal {
-      background: var(--card);
-      border-radius: 20px;
-      padding: 28px 24px;
-      max-width: 420px;
-      width: 100%;
-      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
-      animation: slideUp 0.3s ease;
-    }
-
-    .modal h2 {
-      font-size: 1.35rem;
-      margin-bottom: 16px;
-      color: var(--primary);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .modal p {
-      font-size: 1rem;
-      line-height: 1.6;
-      color: var(--text);
-      margin-bottom: 24px;
-    }
-
-    .modal .btn-accept {
-      width: 100%;
-      padding: 16px;
-      background: var(--primary);
-      color: #fff;
-      border: none;
-      border-radius: 14px;
-      font-size: 1.05rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: opacity 0.2s;
-    }
-
-    .modal .btn-accept:active {
-      opacity: 0.8;
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; }
-      to { opacity: 1; }
-    }
-
-    @keyframes slideUp {
-      from { transform: translateY(30px); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
-    }
-
-    /* ----- Основной контент ----- */
-    #app {
-      flex: 1;
-      padding: 16px 16px calc(var(--nav-height) + 24px);
-      max-width: 640px;
-      margin: 0 auto;
-      width: 100%;
-    }
-
-    .tab-content {
-      display: none;
-    }
-
-    .tab-content.active {
-      display: block;
-      animation: fadeIn 0.2s ease;
-    }
-
-    /* ----- Поиск ----- */
-    .search-header {
-      margin-bottom: 16px;
-    }
-
-    .search-header h1 {
-      font-size: 1.5rem;
-      font-weight: 700;
-      margin-bottom: 4px;
-    }
-
-    .search-header .subtitle {
-      font-size: 0.9rem;
-      color: var(--text-secondary);
-      margin-bottom: 16px;
-    }
-
-    .search-box {
-      position: relative;
-    }
-
-    .search-box input {
-      width: 100%;
-      padding: 16px 48px 16px 20px;
-      border: 2px solid var(--border);
-      border-radius: var(--radius);
-      font-size: 1.05rem;
-      background: var(--surface);
-      color: var(--text);
-      outline: none;
-      transition: border-color 0.2s;
-    }
-
-    .search-box input:focus {
-      border-color: var(--primary);
-    }
-
-    .search-box .search-icon {
-      position: absolute;
-      right: 16px;
-      top: 50%;
-      transform: translateY(-50%);
-      font-size: 1.3rem;
-      color: var(--text-secondary);
-      pointer-events: none;
-    }
-
-    /* ----- Карточки препаратов ----- */
-    .drug-card {
-      background: var(--card);
-      border-radius: var(--radius);
-      padding: 20px;
-      margin-bottom: 14px;
-      box-shadow: var(--shadow);
-      border: 1px solid var(--border);
-      transition: transform 0.15s;
-    }
-
-    .drug-card:active {
-      transform: scale(0.99);
-    }
-
-    .drug-card .drug-name {
-      font-size: 1.25rem;
-      font-weight: 700;
-      margin-bottom: 4px;
-      color: var(--text);
-    }
-
-    .drug-card .inn {
-      font-size: 0.9rem;
-      color: var(--primary);
-      font-weight: 600;
-      margin-bottom: 10px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      align-items: center;
-    }
-
-    .drug-card .inn .badge {
-      background: var(--primary-light);
-      padding: 2px 10px;
-      border-radius: 20px;
-      font-size: 0.78rem;
-      font-weight: 500;
-    }
-
-    .drug-card .section-label {
-      font-size: 0.78rem;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: var(--text-secondary);
-      margin-top: 12px;
-      margin-bottom: 6px;
-      font-weight: 600;
-    }
-
-    .drug-card .analog-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 4px;
-    }
-
-    .drug-card .analog-tag {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 5px 12px;
-      border-radius: 20px;
-      font-size: 0.85rem;
-      color: var(--text);
-      white-space: nowrap;
-    }
-
-    .drug-card .safety-note {
-      background: #fff8e1;
-      border-left: 4px solid #ffc107;
-      padding: 10px 14px;
-      border-radius: 10px;
-      font-size: 0.88rem;
-      line-height: 1.5;
-      margin-top: 12px;
-      color: #5d4a1a;
-    }
-
-    body.dark .drug-card .safety-note {
-      background: #2a2418;
-      border-left-color: #ffc107;
-      color: #e0d5b0;
-    }
-
-    .drug-card .card-actions {
-      display: flex;
-      gap: 8px;
-      margin-top: 14px;
-    }
-
-    .btn-pharmacist {
-      flex: 1;
-      padding: 12px;
-      background: var(--primary);
-      color: #fff;
-      border: none;
-      border-radius: 12px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: opacity 0.2s;
-    }
-
-    .btn-pharmacist:active {
-      opacity: 0.8;
-    }
-
-    .btn-fav {
-      width: 48px;
-      height: 48px;
-      border: 2px solid var(--border);
-      border-radius: 12px;
-      background: var(--surface);
-      font-size: 1.3rem;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: all 0.2s;
-      flex-shrink: 0;
-    }
-
-    .btn-fav.active {
-      background: #ffe0e0;
-      border-color: #e53935;
-    }
-
-    body.dark .btn-fav.active {
-      background: #3a1a1a;
-      border-color: #e53935;
-    }
-
-    /* ----- Полноэкранный показ фармацевту ----- */
-    .pharmacist-overlay {
-      position: fixed;
-      inset: 0;
-      background: #000;
-      color: #fff;
-      z-index: 20000;
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 28px;
-      text-align: center;
-    }
-
-    .pharmacist-overlay.show {
-      display: flex;
-      animation: fadeIn 0.2s ease;
-    }
-
-    .pharmacist-overlay .phrase {
-      font-size: 2rem;
-      line-height: 1.5;
-      font-weight: 700;
-      max-width: 700px;
-      margin-bottom: 32px;
-    }
-
-    .pharmacist-overlay .phrase .highlight {
-      color: #6ecf8e;
-      text-decoration: underline;
-      text-underline-offset: 6px;
-    }
-
-    .pharmacist-overlay .btn-close {
-      padding: 16px 40px;
-      background: #fff;
-      color: #000;
-      border: none;
-      border-radius: 14px;
-      font-size: 1.2rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    /* ----- Аптеки ----- */
-    .pharmacies-panel {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .pharmacies-panel h1 {
-      font-size: 1.5rem;
-      font-weight: 700;
-    }
-
-    /* Блок поиска по адресу */
-    .address-search {
-      display: flex;
-      gap: 8px;
-    }
-
-    .address-search input {
-      flex: 1;
-      padding: 14px 16px;
-      border: 2px solid var(--border);
-      border-radius: 14px;
-      font-size: 0.98rem;
-      background: var(--surface);
-      color: var(--text);
-      outline: none;
-      transition: border-color 0.2s;
-      min-width: 0;
-    }
-
-    .address-search input:focus {
-      border-color: var(--primary);
-    }
-
-    .address-search .btn-address {
-      padding: 14px 18px;
-      background: var(--primary);
-      color: #fff;
-      border: none;
-      border-radius: 14px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: opacity 0.2s;
-      flex-shrink: 0;
-    }
-
-    .address-search .btn-address:active {
-      opacity: 0.8;
-    }
-
-    .address-search .btn-address:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .btn-find-pharmacies {
-      padding: 18px;
-      background: var(--primary);
-      color: #fff;
-      border: none;
-      border-radius: var(--radius);
-      font-size: 1.1rem;
-      font-weight: 700;
-      cursor: pointer;
-      box-shadow: var(--shadow);
-      transition: opacity 0.2s;
-    }
-
-    .btn-find-pharmacies:active {
-      opacity: 0.8;
-    }
-
-    .btn-find-pharmacies:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .divider-label {
-      font-size: 0.8rem;
-      color: var(--text-secondary);
-      text-align: center;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      font-weight: 600;
-    }
-
-    #map-container {
-      width: 100%;
-      height: 320px;
-      border-radius: var(--radius);
-      overflow: hidden;
-      border: 1px solid var(--border);
-      background: var(--surface);
-    }
-
-    .pharmacy-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .pharmacy-item {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .pharmacy-item .info {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .pharmacy-item .name {
-      font-weight: 600;
-      font-size: 1rem;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .pharmacy-item .distance {
-      font-size: 0.85rem;
-      color: var(--text-secondary);
-      margin-top: 2px;
-    }
-
-    .btn-route {
-      padding: 10px 16px;
-      background: var(--primary-light);
-      color: var(--primary);
-      border: none;
-      border-radius: 10px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    .status-text {
-      font-size: 0.95rem;
-      color: var(--text-secondary);
-      text-align: center;
-      padding: 16px;
-    }
-
-    /* ----- Моя аптечка ----- */
-    .favorites-panel h1 {
-      font-size: 1.5rem;
-      font-weight: 700;
-      margin-bottom: 16px;
-    }
-
-    .empty-state {
-      text-align: center;
-      padding: 48px 20px;
-      color: var(--text-secondary);
-    }
-
-    .empty-state .icon {
-      font-size: 3rem;
-      margin-bottom: 12px;
-    }
-
-    .empty-state p {
-      font-size: 1rem;
-      line-height: 1.5;
-    }
-
-    .btn-thanks {
-      display: block;
-      width: 100%;
-      margin-top: 32px;
-      padding: 16px;
-      background: linear-gradient(135deg, #f5a623, #f7d774);
-      color: #4a3000;
-      border: none;
-      border-radius: var(--radius);
-      font-size: 1.05rem;
-      font-weight: 700;
-      cursor: pointer;
-      text-align: center;
-      text-decoration: none;
-      transition: opacity 0.2s;
-    }
-
-    .btn-thanks:active {
-      opacity: 0.8;
-    }
-
-    /* ----- Нижняя навигация ----- */
-    .bottom-nav {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      height: var(--nav-height);
-      background: var(--card);
-      border-top: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-around;
-      z-index: 100;
-      padding-bottom: env(safe-area-inset-bottom);
-      box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.04);
-    }
-
-    .nav-btn {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      background: none;
-      border: none;
-      cursor: pointer;
-      color: var(--text-secondary);
-      font-size: 0.72rem;
-      font-weight: 500;
-      padding: 8px 0;
-      transition: color 0.2s;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    .nav-btn .nav-icon {
-      font-size: 1.4rem;
-      line-height: 1;
-    }
-
-    .nav-btn.active {
-      color: var(--primary);
-    }
-
-    .nav-btn.active .nav-icon {
-      transform: scale(1.1);
-    }
+      --bg: #121212; --surface: #1e1e1e; --card: #1e1e1e; --text: #e8e8e8;
+      --text-secondary: #aaaaaa; --primary: #4caf7a; --primary-light: #1e3a2b;
+      --border: #333333; --shadow: 0 2px 12px rgba(0,0,0,0.4);
+    }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; -webkit-tap-highlight-color: transparent; transition: background .2s, color .2s; }
+
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 10000; padding: 20px; animation: fadeIn .3s ease; }
+    .modal-overlay.hidden { display: none; }
+    .modal { background: var(--card); border-radius: 20px; padding: 28px 24px; max-width: 420px; width: 100%; box-shadow: 0 12px 40px rgba(0,0,0,0.25); animation: slideUp .3s ease; }
+    .modal h2 { font-size: 1.35rem; margin-bottom: 16px; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+    .modal p { font-size: 1rem; line-height: 1.6; color: var(--text); margin-bottom: 24px; }
+    .modal .btn-accept { width: 100%; padding: 16px; background: var(--primary); color: #fff; border: none; border-radius: 14px; font-size: 1.05rem; font-weight: 600; cursor: pointer; transition: opacity .2s; }
+    .modal .btn-accept:active { opacity: .8; }
+    @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+    @keyframes slideUp { from{transform:translateY(30px);opacity:0} to{transform:translateY(0);opacity:1} }
+
+    #app { flex: 1; padding: 16px 16px calc(var(--nav-height) + 24px); max-width: 640px; margin: 0 auto; width: 100%; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; animation: fadeIn .2s ease; }
+
+    .search-header { margin-bottom: 16px; }
+    .search-header h1 { font-size: 1.5rem; font-weight: 700; margin-bottom: 4px; }
+    .search-header .subtitle { font-size: .9rem; color: var(--text-secondary); margin-bottom: 16px; }
+    .search-box { position: relative; }
+    .search-box input { width: 100%; padding: 16px 48px 16px 20px; border: 2px solid var(--border); border-radius: var(--radius); font-size: 1.05rem; background: var(--surface); color: var(--text); outline: none; transition: border-color .2s; }
+    .search-box input:focus { border-color: var(--primary); }
+    .search-box .search-icon { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: 1.3rem; color: var(--text-secondary); pointer-events: none; }
+
+    .drug-card { background: var(--card); border-radius: var(--radius); padding: 20px; margin-bottom: 14px; box-shadow: var(--shadow); border: 1px solid var(--border); transition: transform .15s; }
+    .drug-card:active { transform: scale(.99); }
+    .drug-card .drug-name { font-size: 1.25rem; font-weight: 700; margin-bottom: 4px; color: var(--text); }
+    .drug-card .inn { font-size: .9rem; color: var(--primary); font-weight: 600; margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+    .drug-card .inn .badge { background: var(--primary-light); padding: 2px 10px; border-radius: 20px; font-size: .78rem; font-weight: 500; }
+    .drug-card .section-label { font-size: .78rem; text-transform: uppercase; letter-spacing: .5px; color: var(--text-secondary); margin-top: 12px; margin-bottom: 6px; font-weight: 600; }
+    .drug-card .analog-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+    .drug-card .analog-tag { background: var(--surface); border: 1px solid var(--border); padding: 5px 12px; border-radius: 20px; font-size: .85rem; color: var(--text); white-space: nowrap; }
+    .drug-card .safety-note { background: #fff8e1; border-left: 4px solid #ffc107; padding: 10px 14px; border-radius: 10px; font-size: .88rem; line-height: 1.5; margin-top: 12px; color: #5d4a1a; }
+    body.dark .drug-card .safety-note { background: #2a2418; border-left-color: #ffc107; color: #e0d5b0; }
+    .drug-card .card-actions { display: flex; gap: 8px; margin-top: 14px; }
+    .btn-pharmacist { flex: 1; padding: 12px; background: var(--primary); color: #fff; border: none; border-radius: 12px; font-size: .95rem; font-weight: 600; cursor: pointer; transition: opacity .2s; }
+    .btn-pharmacist:active { opacity: .8; }
+    .btn-fav { width: 48px; height: 48px; border: 2px solid var(--border); border-radius: 12px; background: var(--surface); font-size: 1.3rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all .2s; flex-shrink: 0; }
+    .btn-fav.active { background: #ffe0e0; border-color: #e53935; }
+    body.dark .btn-fav.active { background: #3a1a1a; border-color: #e53935; }
+
+    .pharmacist-overlay { position: fixed; inset: 0; background: #000; color: #fff; z-index: 20000; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 28px; text-align: center; }
+    .pharmacist-overlay.show { display: flex; animation: fadeIn .2s ease; }
+    .pharmacist-overlay .phrase { font-size: 2rem; line-height: 1.5; font-weight: 700; max-width: 700px; margin-bottom: 32px; }
+    .pharmacist-overlay .phrase .highlight { color: #6ecf8e; text-decoration: underline; text-underline-offset: 6px; }
+    .pharmacist-overlay .btn-close { padding: 16px 40px; background: #fff; color: #000; border: none; border-radius: 14px; font-size: 1.2rem; font-weight: 700; cursor: pointer; }
+
+    .pharmacies-panel { display: flex; flex-direction: column; gap: 16px; }
+    .pharmacies-panel h1 { font-size: 1.5rem; font-weight: 700; }
+    .address-search { display: flex; gap: 8px; }
+    .address-search input { flex: 1; padding: 14px 16px; border: 2px solid var(--border); border-radius: 14px; font-size: .98rem; background: var(--surface); color: var(--text); outline: none; transition: border-color .2s; min-width: 0; }
+    .address-search input:focus { border-color: var(--primary); }
+    .address-search .btn-address { padding: 14px 18px; background: var(--primary); color: #fff; border: none; border-radius: 14px; font-size: .95rem; font-weight: 600; cursor: pointer; white-space: nowrap; transition: opacity .2s; flex-shrink: 0; }
+    .address-search .btn-address:active { opacity: .8; }
+    .address-search .btn-address:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-find-pharmacies { padding: 18px; background: var(--primary); color: #fff; border: none; border-radius: var(--radius); font-size: 1.1rem; font-weight: 700; cursor: pointer; box-shadow: var(--shadow); transition: opacity .2s; }
+    .btn-find-pharmacies:active { opacity: .8; }
+    .btn-find-pharmacies:disabled { opacity: .5; cursor: not-allowed; }
+    .divider-label { font-size: .8rem; color: var(--text-secondary); text-align: center; text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
+    #map-container { width: 100%; height: 320px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: var(--surface); }
+    .pharmacy-list { display: flex; flex-direction: column; gap: 10px; }
+    .pharmacy-item { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .pharmacy-item .info { flex: 1; min-width: 0; }
+    .pharmacy-item .name { font-weight: 600; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pharmacy-item .distance { font-size: .85rem; color: var(--text-secondary); margin-top: 2px; }
+    .btn-route { padding: 10px 16px; background: var(--primary-light); color: var(--primary); border: none; border-radius: 10px; font-size: .9rem; font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+    .status-text { font-size: .95rem; color: var(--text-secondary); text-align: center; padding: 16px; }
+
+    .favorites-panel h1 { font-size: 1.5rem; font-weight: 700; margin-bottom: 16px; }
+    .empty-state { text-align: center; padding: 48px 20px; color: var(--text-secondary); }
+    .empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+    .empty-state p { font-size: 1rem; line-height: 1.5; }
+    .btn-thanks { display: block; width: 100%; margin-top: 32px; padding: 16px; background: linear-gradient(135deg, #f5a623, #f7d774); color: #4a3000; border: none; border-radius: var(--radius); font-size: 1.05rem; font-weight: 700; cursor: pointer; text-align: center; text-decoration: none; transition: opacity .2s; }
+    .btn-thanks:active { opacity: .8; }
+
+    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; height: var(--nav-height); background: var(--card); border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-around; z-index: 100; padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -2px 12px rgba(0,0,0,0.04); }
+    .nav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: none; border: none; cursor: pointer; color: var(--text-secondary); font-size: .72rem; font-weight: 500; padding: 8px 0; transition: color .2s; -webkit-tap-highlight-color: transparent; }
+    .nav-btn .nav-icon { font-size: 1.4rem; line-height: 1; }
+    .nav-btn.active { color: var(--primary); }
+    .nav-btn.active .nav-icon { transform: scale(1.1); }
 
-    /* ----- Утилиты ----- */
     .hidden { display: none !important; }
-
-    .loader {
-      display: inline-block;
-      width: 20px;
-      height: 20px;
-      border: 3px solid rgba(255,255,255,0.3);
-      border-radius: 50%;
-      border-top-color: #fff;
-      animation: spin 0.8s linear infinite;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-
-    .search-hint {
-      font-size: 0.85rem;
-      color: var(--text-secondary);
-      text-align: center;
-      padding: 24px 16px;
-    }
+    .loader { display: inline-block; width: 20px; height: 20px; border: 3px solid rgba(255,255,255,0.3); border-radius: 50%; border-top-color: #fff; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .search-hint { font-size: .85rem; color: var(--text-secondary); text-align: center; padding: 24px 16px; }
   </style>
 </head>
 <body>
 
-  <!-- ========== МОДАЛЬНОЕ ОКНО ДИСКЛЕЙМЕРА ========== -->
   <div class="modal-overlay" id="disclaimerModal">
     <div class="modal">
       <h2>⚠️ Внимание!</h2>
@@ -651,22 +116,16 @@
         Информация о действующих веществах и аналогах взята из открытых международных справочников.
         Перед покупкой и применением любого препарата обязательно проконсультируйтесь с врачом или фармацевтом.
       </p>
-      <button class="btn-accept" id="acceptDisclaimer">
-        Я прочитал(а) и принимаю условия
-      </button>
+      <button class="btn-accept" id="acceptDisclaimer">Я прочитал(а) и принимаю условия</button>
     </div>
   </div>
 
-  <!-- ========== ПОЛНОЭКРАННЫЙ ПОКАЗ ФАРМАЦЕВТУ ========== -->
   <div class="pharmacist-overlay" id="pharmacistOverlay">
     <div class="phrase" id="pharmacistPhrase"></div>
     <button class="btn-close" id="closePharmacist">Понятно</button>
   </div>
 
-  <!-- ========== ОСНОВНОЙ КОНТЕНТ ========== -->
   <div id="app">
-
-    <!-- Вкладка 1: Поиск -->
     <div class="tab-content active" id="tab-search">
       <div class="search-header">
         <h1>🔍 Поиск аналогов</h1>
@@ -681,818 +140,338 @@
       </div>
     </div>
 
-    <!-- Вкладка 2: Аптеки -->
     <div class="tab-content" id="tab-pharmacies">
       <div class="pharmacies-panel">
         <h1>📍 Аптеки рядом</h1>
-
-        <!-- Поиск по адресу -->
         <div class="address-search">
           <input type="text" id="addressInput" placeholder="Город или адрес (например, Стамбул)" autocomplete="off">
           <button class="btn-address" id="findByAddressBtn">Найти по адресу</button>
         </div>
-
         <div class="divider-label">— или используйте GPS —</div>
-
-        <button class="btn-find-pharmacies" id="findPharmaciesBtn">
-          🧭 Найти аптеки рядом
-        </button>
+        <button class="btn-find-pharmacies" id="findPharmaciesBtn">🧭 Найти аптеки рядом</button>
         <div id="map-container"></div>
         <p class="status-text" id="pharmacyStatus"></p>
         <div class="pharmacy-list" id="pharmacyList"></div>
       </div>
     </div>
 
-    <!-- Вкладка 3: Моя аптечка -->
     <div class="tab-content" id="tab-favorites">
       <div class="favorites-panel">
         <h1>💊 Моя аптечка</h1>
         <div id="favoritesList"></div>
-        <a class="btn-thanks" href="https://t.me" target="_blank" rel="noopener noreferrer">
-          ❤️ Поблагодарить автора
-        </a>
-        <p style="font-size:0.8rem; color:var(--text-secondary); text-align:center; margin-top:10px;">
-          Открыть Telegram и отправить звёзды / подарок
-        </p>
+        <a class="btn-thanks" href="https://t.me" target="_blank" rel="noopener noreferrer">❤️ Поблагодарить автора</a>
+        <p style="font-size:0.8rem; color:var(--text-secondary); text-align:center; margin-top:10px;">Открыть Telegram и отправить звёзды / подарок</p>
       </div>
     </div>
-
   </div>
 
-  <!-- ========== НИЖНЯЯ НАВИГАЦИЯ ========== -->
   <nav class="bottom-nav">
-    <button class="nav-btn active" data-tab="tab-search">
-      <span class="nav-icon">🔍</span>
-      <span>Поиск</span>
-    </button>
-    <button class="nav-btn" data-tab="tab-pharmacies">
-      <span class="nav-icon">📍</span>
-      <span>Аптеки</span>
-    </button>
-    <button class="nav-btn" data-tab="tab-favorites">
-      <span class="nav-icon">💊</span>
-      <span>Аптечка</span>
-    </button>
+    <button class="nav-btn active" data-tab="tab-search"><span class="nav-icon">🔍</span><span>Поиск</span></button>
+    <button class="nav-btn" data-tab="tab-pharmacies"><span class="nav-icon">📍</span><span>Аптеки</span></button>
+    <button class="nav-btn" data-tab="tab-favorites"><span class="nav-icon">💊</span><span>Аптечка</span></button>
   </nav>
 
-  <!-- ========== JAVASCRIPT ========== -->
   <script>
     (function() {
       'use strict';
 
-      // ----- Безопасные обёртки для localStorage -----
       function safeGetItem(key) {
-        try {
-          return localStorage.getItem(key);
-        } catch (e) {
-          console.warn('localStorage недоступен (get):', e);
-          return null;
-        }
+        try { return localStorage.getItem(key); } catch(e) { console.warn('localStorage недоступен (get):', e); return null; }
       }
-
       function safeSetItem(key, value) {
-        try {
-          localStorage.setItem(key, value);
-          return true;
-        } catch (e) {
-          console.warn('localStorage недоступен (set):', e);
-          return false;
-        }
+        try { localStorage.setItem(key, value); return true; } catch(e) { console.warn('localStorage недоступен (set):', e); return false; }
       }
 
-      // ----- Telegram WebApp инициализация -----
       const tg = window.Telegram?.WebApp;
       if (tg) {
-        tg.ready();
-        tg.expand();
-        if (tg.colorScheme === 'dark') {
-          document.body.classList.add('dark');
-        }
+        tg.ready(); tg.expand();
+        if (tg.colorScheme === 'dark') document.body.classList.add('dark');
         tg.onEvent('themeChanged', function() {
-          if (tg.colorScheme === 'dark') {
-            document.body.classList.add('dark');
-          } else {
-            document.body.classList.remove('dark');
-          }
+          if (tg.colorScheme === 'dark') document.body.classList.add('dark');
+          else document.body.classList.remove('dark');
         });
       }
 
-      // ----- Дисклеймер -----
       const DISCLAIMER_KEY = 'aptechka_disclaimer_accepted';
       const modal = document.getElementById('disclaimerModal');
       const acceptBtn = document.getElementById('acceptDisclaimer');
-
       let accepted = false;
-      try {
-        accepted = safeGetItem(DISCLAIMER_KEY) === 'true';
-      } catch (e) { /* ignore */ }
-
-      if (!accepted) {
-        modal.classList.remove('hidden');
-      } else {
-        modal.classList.add('hidden');
-      }
-
+      try { accepted = safeGetItem(DISCLAIMER_KEY) === 'true'; } catch(e) {}
+      if (!accepted) modal.classList.remove('hidden'); else modal.classList.add('hidden');
       acceptBtn.addEventListener('click', function() {
-        safeSetItem(DISCLAIMER_KEY, 'true');
-        modal.classList.add('hidden');
+        safeSetItem(DISCLAIMER_KEY, 'true'); modal.classList.add('hidden');
         if (tg) tg.HapticFeedback?.impactOccurred('light');
       });
 
-      // ----- База препаратов (50 популярных безрецептурных) -----
+      // ===== БАЗА ПРЕПАРАТОВ: 252 позиции =====
       const DRUGS = [
-        {
-          name: 'Парацетамол',
-          inn_ru: 'Парацетамол',
-          inn_en: 'Paracetamol (Acetaminophen)',
-          analogs: {
-            'Европа': ['Panadol', 'Calpol', 'Efferalgan', 'Doliprane'],
-            'Турция': ['Parol', 'Minoset', 'Vermidon'],
-            'Таиланд/Азия': ['Tylenol', 'Panadol', 'Sara'],
-            'США': ['Tylenol', 'Advil (комб.)', 'Excedrin (комб.)'],
-            'ОАЭ': ['Panadol', 'Adol', 'Tylenol']
-          },
-          safety: 'Не превышать дозу 4 г/сутки. Осторожно при заболеваниях печени. Не сочетать с алкоголем.'
-        },
-        {
-          name: 'Ибупрофен',
-          inn_ru: 'Ибупрофен',
-          inn_en: 'Ibuprofen',
-          analogs: {
-            'Европа': ['Nurofen', 'Brufen', 'Advil', 'Ibuprom'],
-            'Турция': ['Brufen', 'Nurofen', 'Artril'],
-            'Таиланд/Азия': ['Nurofen', 'Brufen', 'Advil'],
-            'США': ['Advil', 'Motrin', 'Nuprin'],
-            'ОАЭ': ['Brufen', 'Nurofen', 'Advil']
-          },
-          safety: 'Принимать после еды. Не более 1200 мг/сутки без врача. Осторожно при язве желудка.'
-        },
-        {
-          name: 'Аспирин (Ацетилсалициловая кислота)',
-          inn_ru: 'Ацетилсалициловая кислота',
-          inn_en: 'Acetylsalicylic acid (Aspirin)',
-          analogs: {
-            'Европа': ['Aspirin', 'Cardiomagnyl', 'Godamed'],
-            'Турция': ['Aspirin', 'Coraspin'],
-            'Таиланд/Азия': ['Aspirin', 'Aspro'],
-            'США': ['Bayer Aspirin', 'Ecotrin'],
-            'ОАЭ': ['Aspirin', 'Bayer']
-          },
-          safety: 'Не давать детям до 12 лет (риск синдрома Рейе). Осторожно при склонности к кровотечениям.'
-        },
-        {
-          name: 'Нурофен',
-          inn_ru: 'Ибупрофен',
-          inn_en: 'Ibuprofen',
-          analogs: {
-            'Европа': ['Nurofen', 'Advil', 'Brufen'],
-            'Турция': ['Nurofen', 'Brufen'],
-            'Таиланд/Азия': ['Nurofen', 'Advil'],
-            'США': ['Advil', 'Motrin'],
-            'ОАЭ': ['Nurofen', 'Advil']
-          },
-          safety: 'См. Ибупрофен. Не превышать рекомендованную дозу.'
-        },
-        {
-          name: 'Анальгин (Метамизол)',
-          inn_ru: 'Метамизол натрия',
-          inn_en: 'Metamizole (Dipyrone)',
-          analogs: {
-            'Европа': ['Novalgin', 'Analgin', 'Metamizol'],
-            'Турция': ['Novalgin', 'Novaminsulfon'],
-            'Таиланд/Азия': ['Analgin', 'Novalgin'],
-            'США': ['Не зарегистрирован', '—'],
-            'ОАЭ': ['Novalgin', 'Analgin']
-          },
-          safety: 'Риск агранулоцитоза. Не рекомендуется длительное применение. В США и ряде стран ЕС запрещён/ограничен.'
-        },
-        {
-          name: 'Цитрамон',
-          inn_ru: 'Ацетилсалициловая кислота + Парацетамол + Кофеин',
-          inn_en: 'Aspirin + Paracetamol + Caffeine',
-          analogs: {
-            'Европа': ['Excedrin', 'Migräne-Kapseln'],
-            'Турция': ['Migren', '—'],
-            'Таиланд/Азия': ['Excedrin', '—'],
-            'США': ['Excedrin', 'Goody\'s'],
-            'ОАЭ': ['Excedrin', '—']
-          },
-          safety: 'Содержит кофеин. Не принимать на ночь. Осторожно при повышенном давлении.'
-        },
-        {
-          name: 'Найз (Нимесулид)',
-          inn_ru: 'Нимесулид',
-          inn_en: 'Nimesulide',
-          analogs: {
-            'Европа': ['Nimesil', 'Aulin', 'Mesulid'],
-            'Турция': ['Nimesil', 'Mesulid'],
-            'Таиланд/Азия': ['Nimesil', 'Aulin'],
-            'США': ['Не зарегистрирован', '—'],
-            'ОАЭ': ['Nimesil', 'Mesulid']
-          },
-          safety: 'Гепатотоксичен. Курс не более 15 дней. Не сочетать с алкоголем.'
-        },
-        {
-          name: 'Кеторол (Кеторолак)',
-          inn_ru: 'Кеторолак',
-          inn_en: 'Ketorolac',
-          analogs: {
-            'Европа': ['Toradol', 'Ketorol', 'Dolac'],
-            'Турция': ['Ketorol', 'Toradol'],
-            'Таиланд/Азия': ['Toradol', 'Ketorol'],
-            'США': ['Toradol'],
-            'ОАЭ': ['Ketorol', 'Toradol']
-          },
-          safety: 'Сильный обезболивающий. Только коротким курсом (до 5 дней). Осторожно при язве.'
-        },
-        {
-          name: 'ТераФлю (Парацетамол+)',
-          inn_ru: 'Парацетамол + Фенилэфрин + Хлорфенамин',
-          inn_en: 'Paracetamol + Phenylephrine + Chlorphenamine',
-          analogs: {
-            'Европа': ['TheraFlu', 'Grippostad', 'Coldrex'],
-            'Турция': ['TheraFlu', 'Coldrex'],
-            'Таиланд/Азия': ['TheraFlu', 'Coldrex'],
-            'США': ['TheraFlu', 'DayQuil (комб.)'],
-            'ОАЭ': ['TheraFlu', 'Coldrex']
-          },
-          safety: 'Содержит парацетамол — не превышать суточную дозу. Вызывает сонливость.'
-        },
-        {
-          name: 'Колдрекс',
-          inn_ru: 'Парацетамол + Фенилэфрин + Терпингидрат',
-          inn_en: 'Paracetamol + Phenylephrine + Terpin hydrate',
-          analogs: {
-            'Европа': ['Coldrex', 'TheraFlu'],
-            'Турция': ['Coldrex', 'TheraFlu'],
-            'Таиланд/Азия': ['Coldrex', 'TheraFlu'],
-            'США': ['DayQuil', 'TheraFlu'],
-            'ОАЭ': ['Coldrex', 'TheraFlu']
-          },
-          safety: 'Не превышать дозу парацетамола. Может повышать давление.'
-        },
-        {
-          name: 'Лазолван (Амброксол)',
-          inn_ru: 'Амброксол',
-          inn_en: 'Ambroxol',
-          analogs: {
-            'Европа': ['Mucosolvan', 'Lazolvan', 'Ambroxol'],
-            'Турция': ['Mucosolvan', 'Lazolvan'],
-            'Таиланд/Азия': ['Mucosolvan', 'Ambroxol'],
-            'США': ['Mucinex (комб.)', '—'],
-            'ОАЭ': ['Mucosolvan', 'Lazolvan']
-          },
-          safety: 'Пить много воды. Осторожно при язве желудка. Не принимать перед сном.'
-        },
-        {
-          name: 'АЦЦ (Ацетилцистеин)',
-          inn_ru: 'Ацетилцистеин',
-          inn_en: 'Acetylcysteine',
-          analogs: {
-            'Европа': ['ACC', 'Fluimucil', 'Acetylcysteine'],
-            'Турция': ['ACC', 'Fluimucil'],
-            'Таиланд/Азия': ['ACC', 'Fluimucil'],
-            'США': ['Mucomyst', 'NAC'],
-            'ОАЭ': ['ACC', 'Fluimucil']
-          },
-          safety: 'Не сочетать с противокашлевыми средствами. Осторожно при астме.'
-        },
-        {
-          name: 'Бромгексин',
-          inn_ru: 'Бромгексин',
-          inn_en: 'Bromhexine',
-          analogs: {
-            'Европа': ['Bisolvon', 'Bromhexin'],
-            'Турция': ['Bisolvon', 'Bromhexine'],
-            'Таиланд/Азия': ['Bisolvon', 'Bromhexine'],
-            'США': ['Bisolvon', '—'],
-            'ОАЭ': ['Bisolvon', 'Bromhexine']
-          },
-          safety: 'Пить много воды. Не рекомендуется при язве желудка.'
-        },
-        {
-          name: 'Стрепсилс (Антисептик для горла)',
-          inn_ru: 'Амилметакрезол + Дихлоробензиловый спирт',
-          inn_en: 'Amylmetacresol + Dichlorobenzyl alcohol',
-          analogs: {
-            'Европа': ['Strepsils', 'Septolete', 'Neo-Angin'],
-            'Турция': ['Strepsils', 'Septolete'],
-            'Таиланд/Азия': ['Strepsils', 'Difflam'],
-            'США': ['Cepacol', 'Chloraseptic'],
-            'ОАЭ': ['Strepsils', 'Septolete']
-          },
-          safety: 'Не превышать 12 таблеток в сутки. Не жевать. Осторожно при диабете (содержит сахар).'
-        },
-        {
-          name: 'Тантум Верде (Бензидамин)',
-          inn_ru: 'Бензидамин',
-          inn_en: 'Benzydamine',
-          analogs: {
-            'Европа': ['Tantum Verde', 'Difflam'],
-            'Турция': ['Tantum Verde', 'Difflam'],
-            'Таиланд/Азия': ['Difflam', 'Tantum Verde'],
-            'США': ['Difflam', '—'],
-            'ОАЭ': ['Tantum Verde', 'Difflam']
-          },
-          safety: 'Осторожно при аллергии на НПВС. Не глотать раствор в больших количествах.'
-        },
-        {
-          name: 'Гексорал (Гексэтидин)',
-          inn_ru: 'Гексэтидин',
-          inn_en: 'Hexetidine',
-          analogs: {
-            'Европа': ['Hexoral', 'Hextril'],
-            'Турция': ['Hexoral', '—'],
-            'Таиланд/Азия': ['Hexoral', '—'],
-            'США': ['Hexoral', '—'],
-            'ОАЭ': ['Hexoral', 'Hextril']
-          },
-          safety: 'Не глотать. Не использовать у детей до 3 лет. Осторожно при аллергии.'
-        },
-        {
-          name: 'Фарингосепт',
-          inn_ru: 'Амбазон',
-          inn_en: 'Ambazone',
-          analogs: {
-            'Европа': ['Faringosept', '—'],
-            'Турция': ['Faringosept', '—'],
-            'Таиланд/Азия': ['Faringosept', '—'],
-            'США': ['—', '—'],
-            'ОАЭ': ['Faringosept', '—']
-          },
-          safety: 'Осторожно при аллергии. Не превышать рекомендованную дозу.'
-        },
-        {
-          name: 'Снуп (Ксилометазолин)',
-          inn_ru: 'Ксилометазолин',
-          inn_en: 'Xylometazoline',
-          analogs: {
-            'Европа': ['Otrivin', 'Xylometazoline', 'Nasivin'],
-            'Турция': ['Otrivin', 'Xylometazoline'],
-            'Таиланд/Азия': ['Otrivin', 'Xylometazoline'],
-            'США': ['Otrivin', 'Afrin (Oxymetazoline)'],
-            'ОАЭ': ['Otrivin', 'Xylometazoline']
-          },
-          safety: 'Не применять более 5-7 дней. Вызывает привыкание. Осторожно при гипертонии.'
-        },
-        {
-          name: 'Отривин (Ксилометазолин)',
-          inn_ru: 'Ксилометазолин',
-          inn_en: 'Xylometazoline',
-          analogs: {
-            'Европа': ['Otrivin', 'Nasivin', 'Xylometazoline'],
-            'Турция': ['Otrivin', 'Xylometazoline'],
-            'Таиланд/Азия': ['Otrivin', 'Xylometazoline'],
-            'США': ['Otrivin', 'Afrin'],
-            'ОАЭ': ['Otrivin', 'Xylometazoline']
-          },
-          safety: 'См. Ксилометазолин. Не более 7 дней применения.'
-        },
-        {
-          name: 'Називин (Оксиметазолин)',
-          inn_ru: 'Оксиметазолин',
-          inn_en: 'Oxymetazoline',
-          analogs: {
-            'Европа': ['Nasivin', 'Afrin', 'Oxymetazoline'],
-            'Турция': ['Nasivin', 'Otrivin'],
-            'Таиланд/Азия': ['Nasivin', 'Afrin'],
-            'США': ['Afrin', 'Neo-Synephrine'],
-            'ОАЭ': ['Nasivin', 'Afrin']
-          },
-          safety: 'Не более 3-5 дней. Осторожно при сердечно-сосудистых заболеваниях.'
-        },
-        {
-          name: 'Аквамарис (Морская вода)',
-          inn_ru: 'Морская вода',
-          inn_en: 'Sea water',
-          analogs: {
-            'Европа': ['Physiomer', 'Sterimar', 'Marimer'],
-            'Турция': ['Physiomer', 'Sterimar'],
-            'Таиланд/Азия': ['Sterimar', 'Physiomer'],
-            'США': ['Ocean Spray', 'NeilMed'],
-            'ОАЭ': ['Sterimar', 'Physiomer']
-          },
-          safety: 'Безопасен при беременности и детям. Не имеет ограничений по длительности.'
-        },
-        {
-          name: 'Супрастин (Хлоропирамин)',
-          inn_ru: 'Хлоропирамин',
-          inn_en: 'Chloropyramine',
-          analogs: {
-            'Европа': ['Suprastin', 'Avapena'],
-            'Турция': ['Suprastin', 'Avapena'],
-            'Таиланд/Азия': ['Suprastin', '—'],
-            'США': ['—', '—'],
-            'ОАЭ': ['Suprastin', 'Avapena']
-          },
-          safety: 'Вызывает сонливость. Не управлять автомобилем. Осторожно при глаукоме.'
-        },
-        {
-          name: 'Зиртек (Цетиризин)',
-          inn_ru: 'Цетиризин',
-          inn_en: 'Cetirizine',
-          analogs: {
-            'Европа': ['Zyrtec', 'Cetirizine', 'Reactine'],
-            'Турция': ['Zyrtec', 'Cetirizine'],
-            'Таиланд/Азия': ['Zyrtec', 'Cetirizine'],
-            'США': ['Zyrtec', 'Reactine'],
-            'ОАЭ': ['Zyrtec', 'Cetirizine']
-          },
-          safety: 'Может вызывать сонливость. Осторожно при почечной недостаточности.'
-        },
-        {
-          name: 'Кларитин (Лоратадин)',
-          inn_ru: 'Лоратадин',
-          inn_en: 'Loratadine',
-          analogs: {
-            'Европа': ['Clarityn', 'Loratadine', 'Claritine'],
-            'Турция': ['Claritin', 'Loratadine'],
-            'Таиланд/Азия': ['Claritin', 'Loratadine'],
-            'США': ['Claritin', 'Alavert'],
-            'ОАЭ': ['Claritin', 'Loratadine']
-          },
-          safety: 'Менее седативен, чем препараты 1-го поколения. Осторожно при заболеваниях печени.'
-        },
-        {
-          name: 'Супрастинекс (Левоцетиризин)',
-          inn_ru: 'Левоцетиризин',
-          inn_en: 'Levocetirizine',
-          analogs: {
-            'Европа': ['Xyzal', 'Levocetirizine'],
-            'Турция': ['Xyzal', 'Levocetirizine'],
-            'Таиланд/Азия': ['Xyzal', 'Levocetirizine'],
-            'США': ['Xyzal'],
-            'ОАЭ': ['Xyzal', 'Levocetirizine']
-          },
-          safety: 'Может вызывать сонливость. Не превышать дозу. Осторожно при почечной недостаточности.'
-        },
-        {
-          name: 'Тавегил (Клемастин)',
-          inn_ru: 'Клемастин',
-          inn_en: 'Clemastine',
-          analogs: {
-            'Европа': ['Tavegil', 'Clemastine'],
-            'Турция': ['Tavegil', 'Clemastine'],
-            'Таиланд/Азия': ['Tavegil', '—'],
-            'США': ['Tavist', 'Clemastine'],
-            'ОАЭ': ['Tavegil', 'Clemastine']
-          },
-          safety: 'Вызывает выраженную сонливость. Не управлять автомобилем.'
-        },
-        {
-          name: 'Фенистил (Диметинден)',
-          inn_ru: 'Диметинден',
-          inn_en: 'Dimetindene',
-          analogs: {
-            'Европа': ['Fenistil', 'Dimetindene'],
-            'Турция': ['Fenistil', 'Dimetindene'],
-            'Таиланд/Азия': ['Fenistil', '—'],
-            'США': ['—', '—'],
-            'ОАЭ': ['Fenistil', 'Dimetindene']
-          },
-          safety: 'Может вызывать сонливость. Осторожно у детей до 1 года.'
-        },
-        {
-          name: 'Смекта (Смектит диоктаэдрический)',
-          inn_ru: 'Смектит диоктаэдрический',
-          inn_en: 'Dioctahedral smectite',
-          analogs: {
-            'Европа': ['Smecta', 'Diosmectite'],
-            'Турция': ['Smecta', 'Diosmectite'],
-            'Таиланд/Азия': ['Smecta', 'Diosmectite'],
-            'США': ['Smecta', '—'],
-            'ОАЭ': ['Smecta', 'Diosmectite']
-          },
-          safety: 'Принимать отдельно от других лекарств (интервал 1-2 часа). Осторожно при запорах.'
-        },
-        {
-          name: 'Энтеросгель (Полиметилсилоксан)',
-          inn_ru: 'Полиметилсилоксана полигидрат',
-          inn_en: 'Polymethylsiloxane polyhydrate',
-          analogs: {
-            'Европа': ['Enterosgel', '—'],
-            'Турция': ['Enterosgel', '—'],
-            'Таиланд/Азия': ['Enterosgel', '—'],
-            'США': ['—', '—'],
-            'ОАЭ': ['Enterosgel', '—']
-          },
-          safety: 'Принимать между приёмами пищи. Обильное питьё. Осторожно при непроходимости кишечника.'
-        },
-        {
-          name: 'Активированный уголь',
-          inn_ru: 'Уголь активированный',
-          inn_en: 'Activated charcoal',
-          analogs: {
-            'Европа': ['Kohle-Compretten', 'Carbomix'],
-            'Турция': ['Activated carbon', '—'],
-            'Таиланд/Азия': ['Activated carbon', '—'],
-            'США': ['Actidose', 'CharcoAid'],
-            'ОАЭ': ['Activated carbon', '—']
-          },
-          safety: 'Принимать отдельно от других лекарств. Может вызвать запор. Не применять при отравлении кислотами/щелочами.'
-        },
-        {
-          name: 'Полисорб (Кремния диоксид)',
-          inn_ru: 'Кремния диоксид коллоидный',
-          inn_en: 'Colloidal silicon dioxide',
-          analogs: {
-            'Европа': ['Polysorb', '—'],
-            'Турция': ['Polysorb', '—'],
-            'Таиланд/Азия': ['Polysorb', '—'],
-            'США': ['—', '—'],
-            'ОАЭ': ['Polysorb', '—']
-          },
-          safety: 'Принимать за 1 час до еды или через 2 часа после. Обильное питьё.'
-        },
-        {
-          name: 'Линекс (Пробиотик)',
-          inn_ru: 'Lactobacillus acidophilus + Bifidobacterium infantis + Enterococcus faecium',
-          inn_en: 'Probiotic blend',
-          analogs: {
-            'Европа': ['Linex', 'Enterol', 'Lactoflorene'],
-            'Турция': ['Linex', 'Enterol'],
-            'Таиланд/Азия': ['Linex', 'Enterol'],
-            'США': ['Culturelle', 'Align'],
-            'ОАЭ': ['Linex', 'Enterol']
-          },
-          safety: 'Не требует рецепта. Хранить в прохладном месте. Осторожно при иммунодефиците.'
-        },
-        {
-          name: 'Мезим (Панкреатин)',
-          inn_ru: 'Панкреатин',
-          inn_en: 'Pancreatin',
-          analogs: {
-            'Европа': ['Mezym', 'Creon', 'Pankreatin'],
-            'Турция': ['Mezym', 'Creon'],
-            'Таиланд/Азия': ['Mezym', 'Creon'],
-            'США': ['Creon', 'Zenpep'],
-            'ОАЭ': ['Mezym', 'Creon']
-          },
-          safety: 'Принимать во время еды. Не разжёвывать. Осторожно при остром панкреатите.'
-        },
-        {
-          name: 'Фестал (Панкреатин+)',
-          inn_ru: 'Панкреатин + Жёлчные кислоты + Гемицеллюлоза',
-          inn_en: 'Pancreatin + Bile acids + Hemicellulose',
-          analogs: {
-            'Европа': ['Festal', 'Enzym-Lefax'],
-            'Турция': ['Festal', '—'],
-            'Таиланд/Азия': ['Festal', '—'],
-            'США': ['—', '—'],
-            'ОАЭ': ['Festal', '—']
-          },
-          safety: 'Осторожно при заболеваниях печени и кишечной непроходимости.'
-        },
-        {
-          name: 'Но-шпа (Дротаверин)',
-          inn_ru: 'Дротаверин',
-          inn_en: 'Drotaverine',
-          analogs: {
-            'Европа': ['No-Spa', 'Drotaverine'],
-            'Турция': ['No-Spa', 'Drotaverin'],
-            'Таиланд/Азия': ['No-Spa', 'Drotaverine'],
-            'США': ['—', '—'],
-            'ОАЭ': ['No-Spa', 'Drotaverine']
-          },
-          safety: 'Осторожно при гипотонии и сердечно-сосудистых заболеваниях. Не применять при инфаркте.'
-        },
-        {
-          name: 'Папаверин',
-          inn_ru: 'Папаверин',
-          inn_en: 'Papaverine',
-          analogs: {
-            'Европа': ['Papaverine', '—'],
-            'Турция': ['Papaverin', '—'],
-            'Таиланд/Азия': ['Papaverine', '—'],
-            'США': ['Papaverine', '—'],
-            'ОАЭ': ['Papaverine', '—']
-          },
-          safety: 'Осторожно при гипотонии. Не применять при AV-блокаде.'
-        },
-        {
-          name: 'Драмина (Дименгидринат)',
-          inn_ru: 'Дименгидринат',
-          inn_en: 'Dimenhydrinate',
-          analogs: {
-            'Европа': ['Dramamine', 'Vomex', 'Dimenhydrinate'],
-            'Турция': ['Dramamine', 'Vomex'],
-            'Таиланд/Азия': ['Dramamine', 'Vomex'],
-            'США': ['Dramamine', 'Triptone'],
-            'ОАЭ': ['Dramamine', 'Vomex']
-          },
-          safety: 'Вызывает сонливость. Не управлять автомобилем. Осторожно при глаукоме.'
-        },
-        {
-          name: 'Авиа-море (Дименгидринат+)',
-          inn_ru: 'Дименгидринат + Кофеин + Пиридоксин',
-          inn_en: 'Dimenhydrinate + Caffeine + Pyridoxine',
-          analogs: {
-            'Европа': ['Vomex', 'Dramamine'],
-            'Турция': ['Vomex', 'Dramamine'],
-            'Таиланд/Азия': ['Dramamine', 'Vomex'],
-            'США': ['Dramamine', '—'],
-            'ОАЭ': ['Vomex', 'Dramamine']
-          },
-          safety: 'Содержит кофеин. Может вызывать сонливость. Не превышать дозу.'
-        },
-        {
-          name: 'Бонин (Меклозин)',
-          inn_ru: 'Меклозин',
-          inn_en: 'Meclozine',
-          analogs: {
-            'Европа': ['Bonine', 'Postafen', 'Meclozine'],
-            'Турция': ['Bonine', '—'],
-            'Таиланд/Азия': ['Bonine', '—'],
-            'США': ['Bonine', 'Antivert'],
-            'ОАЭ': ['Bonine', 'Postafen']
-          },
-          safety: 'Вызывает сонливость. Не применять у детей до 12 лет без врача.'
-        },
-        {
-          name: 'Имодиум (Лоперамид)',
-          inn_ru: 'Лоперамид',
-          inn_en: 'Loperamide',
-          analogs: {
-            'Европа': ['Imodium', 'Loperamide'],
-            'Турция': ['Imodium', 'Loperamide'],
-            'Таиланд/Азия': ['Imodium', 'Loperamide'],
-            'США': ['Imodium', 'Diamode'],
-            'ОАЭ': ['Imodium', 'Loperamide']
-          },
-          safety: 'Не применять при кровавом поносе и высокой температуре. Осторожно при печёночной недостаточности.'
-        },
-        {
-          name: 'Энтерол (Сахаромицеты буларди)',
-          inn_ru: 'Saccharomyces boulardii',
-          inn_en: 'Saccharomyces boulardii',
-          analogs: {
-            'Европа': ['Enterol', 'Ultra-Levure'],
-            'Турция': ['Enterol', '—'],
-            'Таиланд/Азия': ['Enterol', '—'],
-            'США': ['Florastor', '—'],
-            'ОАЭ': ['Enterol', 'Ultra-Levure']
-          },
-          safety: 'Не сочетать с противогрибковыми препаратами. Осторожно при иммунодефиците.'
-        },
-        {
-          name: 'Регидрон (Регидратация)',
-          inn_ru: 'Натрия хлорид + Калия хлорид + Натрия цитрат + Декстроза',
-          inn_en: 'Oral rehydration salts',
-          analogs: {
-            'Европа': ['Rehidrat', 'Elotrans', 'Oralpadon'],
-            'Турция': ['Rehidrat', '—'],
-            'Таиланд/Азия': ['Rehidrat', '—'],
-            'США': ['Pedialyte', 'CeraLyte'],
-            'ОАЭ': ['Rehidrat', 'Elotrans']
-          },
-          safety: 'Применять при обезвоживании. Готовить строго по инструкции. Осторожно при сахарном диабете.'
-        },
-        {
-          name: 'Гастал (Антацид)',
-          inn_ru: 'Алюминия гидроксид + Магния гидроксид + Симетикон',
-          inn_en: 'Aluminium hydroxide + Magnesium hydroxide + Simethicone',
-          analogs: {
-            'Европа': ['Gastal', 'Maalox', 'Almagel'],
-            'Турция': ['Gastal', 'Maalox'],
-            'Таиланд/Азия': ['Gastal', 'Maalox'],
-            'США': ['Maalox', 'Mylanta'],
-            'ОАЭ': ['Gastal', 'Maalox']
-          },
-          safety: 'Осторожно при почечной недостаточности. Принимать за 1 час до или через 2 часа после еды.'
-        },
-        {
-          name: 'Маалокс (Антацид)',
-          inn_ru: 'Алюминия гидроксид + Магния гидроксид',
-          inn_en: 'Aluminium hydroxide + Magnesium hydroxide',
-          analogs: {
-            'Европа': ['Maalox', 'Mylanta'],
-            'Турция': ['Maalox', '—'],
-            'Таиланд/Азия': ['Maalox', '—'],
-            'США': ['Maalox', 'Mylanta'],
-            'ОАЭ': ['Maalox', '—']
-          },
-          safety: 'Осторожно при почечной недостаточности. Может вызывать запор или диарею.'
-        },
-        {
-          name: 'Омепразол',
-          inn_ru: 'Омепразол',
-          inn_en: 'Omeprazole',
-          analogs: {
-            'Европа': ['Losec', 'Omeprazole', 'Antra'],
-            'Турция': ['Losec', 'Omeprazol'],
-            'Таиланд/Азия': ['Losec', 'Omeprazole'],
-            'США': ['Prilosec', 'Omeprazole'],
-            'ОАЭ': ['Losec', 'Omeprazole']
-          },
-          safety: 'Принимать до еды. Курс не более 14 дней без врача. Осторожно при длительном применении.'
-        },
-        {
-          name: 'Фосфалюгель (Антацид)',
-          inn_ru: 'Алюминия фосфат',
-          inn_en: 'Aluminium phosphate',
-          analogs: {
-            'Европа': ['Phosphalugel', '—'],
-            'Турция': ['Phosphalugel', '—'],
-            'Таиланд/Азия': ['Phosphalugel', '—'],
-            'США': ['—', '—'],
-            'ОАЭ': ['Phosphalugel', '—']
-          },
-          safety: 'Осторожно при почечной недостаточности. Принимать отдельно от других лекарств.'
-        },
-        {
-          name: 'Алмагель (Антацид)',
-          inn_ru: 'Алюминия гидроксид + Магния гидроксид',
-          inn_en: 'Aluminium hydroxide + Magnesium hydroxide',
-          analogs: {
-            'Европа': ['Almagel', 'Maalox'],
-            'Турция': ['Almagel', '—'],
-            'Таиланд/Азия': ['Almagel', '—'],
-            'США': ['Maalox', 'Mylanta'],
-            'ОАЭ': ['Almagel', '—']
-          },
-          safety: 'Осторожно при почечной недостаточности. Может вызывать сонливость.'
-        },
-        {
-          name: 'Дюфалак (Лактулоза)',
-          inn_ru: 'Лактулоза',
-          inn_en: 'Lactulose',
-          analogs: {
-            'Европа': ['Duphalac', 'Lactulose'],
-            'Турция': ['Duphalac', 'Laktuloz'],
-            'Таиланд/Азия': ['Duphalac', 'Lactulose'],
-            'США': ['Duphalac', 'Kristalose'],
-            'ОАЭ': ['Duphalac', 'Lactulose']
-          },
-          safety: 'Может вызывать вздутие в первые дни. Осторожно при непроходимости кишечника.'
-        },
-        {
-          name: 'Глицериновые свечи',
-          inn_ru: 'Глицерол',
-          inn_en: 'Glycerol',
-          analogs: {
-            'Европа': ['Glycerin suppositories', 'Glycilax'],
-            'Турция': ['Glycerin suppositories', '—'],
-            'Таиланд/Азия': ['Glycerin suppositories', '—'],
-            'США': ['Glycerin suppositories', '—'],
-            'ОАЭ': ['Glycerin suppositories', '—']
-          },
-          safety: 'Применять при запорах. Не использовать при трещинах заднего прохода в острый период.'
-        },
-        {
-          name: 'Вазелин (наружное)',
-          inn_ru: 'Вазелин',
-          inn_en: 'Petroleum jelly',
-          analogs: {
-            'Европа': ['Vaseline', 'Vaselina'],
-            'Турция': ['Vazelin', '—'],
-            'Таиланд/Азия': ['Vaseline', '—'],
-            'США': ['Vaseline', '—'],
-            'ОАЭ': ['Vaseline', '—']
-          },
-          safety: 'Только для наружного применения. Не наносить на глубокие раны.'
-        },
-        {
-          name: 'Мирамистин (Антисептик)',
-          inn_ru: 'Бензилдиметил-миристоиламино-пропиламмоний',
-          inn_en: 'Benzalkonium chloride (аналог)',
-          analogs: {
-            'Европа': ['Myramistin', '—'],
-            'Турция': ['Myramistin', '—'],
-            'Таиланд/Азия': ['Myramistin', '—'],
-            'США': ['Benzalkonium chloride', '—'],
-            'ОАЭ': ['Myramistin', '—']
-          },
-          safety: 'Не глотать. Не применять при аллергии на компоненты. Осторожно при беременности.'
-        },
-        {
-          name: 'Хлоргексидин (Антисептик)',
-          inn_ru: 'Хлоргексидин',
-          inn_en: 'Chlorhexidine',
-          analogs: {
-            'Европа': ['Chlorhexidine', 'Hibiscrub'],
-            'Турция': ['Chlorhexidine', '—'],
-            'Таиланд/Азия': ['Chlorhexidine', '—'],
-            'США': ['Chlorhexidine', 'Hibiclens'],
-            'ОАЭ': ['Chlorhexidine', 'Hibiscrub']
-          },
-          safety: 'Только для наружного применения. Не попадать в глаза и уши. Осторожно при аллергии.'
-        },
-        {
-          name: 'Перекись водорода (Антисептик)',
-          inn_ru: 'Водорода пероксид',
-          inn_en: 'Hydrogen peroxide',
-          analogs: {
-            'Европа': ['Hydrogen peroxide', '—'],
-            'Турция': ['Hydrogen peroxide', '—'],
-            'Таиланд/Азия': ['Hydrogen peroxide', '—'],
-            'США': ['Hydrogen peroxide', '—'],
-            'ОАЭ': ['Hydrogen peroxide', '—']
-          },
-          safety: 'Только для наружного применения. Не применять на глубокие раны. Хранить в недоступном месте.'
-        }
+        // ---------- ИСХОДНЫЕ 52 ----------
+        { name:'Парацетамол', inn_ru:'Парацетамол', inn_en:'Paracetamol (Acetaminophen)', analogs:{'Европа':['Panadol','Calpol','Efferalgan','Doliprane'],'Турция':['Parol','Minoset','Vermidon'],'Таиланд/Азия':['Tylenol','Panadol','Sara'],'США':['Tylenol','Advil (комб.)','Excedrin (комб.)'],'ОАЭ':['Panadol','Adol','Tylenol']}, safety:'Не превышать дозу 4 г/сутки. Осторожно при заболеваниях печени. Не сочетать с алкоголем.' },
+        { name:'Ибупрофен', inn_ru:'Ибупрофен', inn_en:'Ibuprofen', analogs:{'Европа':['Nurofen','Brufen','Advil','Ibuprom'],'Турция':['Brufen','Nurofen','Artril'],'Таиланд/Азия':['Nurofen','Brufen','Advil'],'США':['Advil','Motrin','Nuprin'],'ОАЭ':['Brufen','Nurofen','Advil']}, safety:'Принимать после еды. Не более 1200 мг/сутки без врача. Осторожно при язве желудка.' },
+        { name:'Аспирин (Ацетилсалициловая кислота)', inn_ru:'Ацетилсалициловая кислота', inn_en:'Acetylsalicylic acid (Aspirin)', analogs:{'Европа':['Aspirin','Cardiomagnyl','Godamed'],'Турция':['Aspirin','Coraspin'],'Таиланд/Азия':['Aspirin','Aspro'],'США':['Bayer Aspirin','Ecotrin'],'ОАЭ':['Aspirin','Bayer']}, safety:'Не давать детям до 12 лет (риск синдрома Рейе). Осторожно при склонности к кровотечениям.' },
+        { name:'Нурофен', inn_ru:'Ибупрофен', inn_en:'Ibuprofen', analogs:{'Европа':['Nurofen','Advil','Brufen'],'Турция':['Nurofen','Brufen'],'Таиланд/Азия':['Nurofen','Advil'],'США':['Advil','Motrin'],'ОАЭ':['Nurofen','Advil']}, safety:'См. Ибупрофен. Не превышать рекомендованную дозу.' },
+        { name:'Анальгин (Метамизол)', inn_ru:'Метамизол натрия', inn_en:'Metamizole (Dipyrone)', analogs:{'Европа':['Novalgin','Analgin','Metamizol'],'Турция':['Novalgin','Novaminsulfon'],'Таиланд/Азия':['Analgin','Novalgin'],'США':['Не зарегистрирован','—'],'ОАЭ':['Novalgin','Analgin']}, safety:'Риск агранулоцитоза. Не рекомендуется длительное применение. В США и ряде стран ЕС запрещён/ограничен.' },
+        { name:'Цитрамон', inn_ru:'Ацетилсалициловая кислота + Парацетамол + Кофеин', inn_en:'Aspirin + Paracetamol + Caffeine', analogs:{'Европа':['Excedrin','Migräne-Kapseln'],'Турция':['Migren','—'],'Таиланд/Азия':['Excedrin','—'],'США':['Excedrin','Goody\'s'],'ОАЭ':['Excedrin','—']}, safety:'Содержит кофеин. Не принимать на ночь. Осторожно при повышенном давлении.' },
+        { name:'Найз (Нимесулид)', inn_ru:'Нимесулид', inn_en:'Nimesulide', analogs:{'Европа':['Nimesil','Aulin','Mesulid'],'Турция':['Nimesil','Mesulid'],'Таиланд/Азия':['Nimesil','Aulin'],'США':['Не зарегистрирован','—'],'ОАЭ':['Nimesil','Mesulid']}, safety:'Гепатотоксичен. Курс не более 15 дней. Не сочетать с алкоголем.' },
+        { name:'Кеторол (Кеторолак)', inn_ru:'Кеторолак', inn_en:'Ketorolac', analogs:{'Европа':['Toradol','Ketorol','Dolac'],'Турция':['Ketorol','Toradol'],'Таиланд/Азия':['Toradol','Ketorol'],'США':['Toradol'],'ОАЭ':['Ketorol','Toradol']}, safety:'Сильный обезболивающий. Только коротким курсом (до 5 дней). Осторожно при язве.' },
+        { name:'ТераФлю (Парацетамол+)', inn_ru:'Парацетамол + Фенилэфрин + Хлорфенамин', inn_en:'Paracetamol + Phenylephrine + Chlorphenamine', analogs:{'Европа':['TheraFlu','Grippostad','Coldrex'],'Турция':['TheraFlu','Coldrex'],'Таиланд/Азия':['TheraFlu','Coldrex'],'США':['TheraFlu','DayQuil (комб.)'],'ОАЭ':['TheraFlu','Coldrex']}, safety:'Содержит парацетамол — не превышать суточную дозу. Вызывает сонливость.' },
+        { name:'Колдрекс', inn_ru:'Парацетамол + Фенилэфрин + Терпингидрат', inn_en:'Paracetamol + Phenylephrine + Terpin hydrate', analogs:{'Европа':['Coldrex','TheraFlu'],'Турция':['Coldrex','TheraFlu'],'Таиланд/Азия':['Coldrex','TheraFlu'],'США':['DayQuil','TheraFlu'],'ОАЭ':['Coldrex','TheraFlu']}, safety:'Не превышать дозу парацетамола. Может повышать давление.' },
+        { name:'Лазолван (Амброксол)', inn_ru:'Амброксол', inn_en:'Ambroxol', analogs:{'Европа':['Mucosolvan','Lazolvan','Ambroxol'],'Турция':['Mucosolvan','Lazolvan'],'Таиланд/Азия':['Mucosolvan','Ambroxol'],'США':['Mucinex (комб.)','—'],'ОАЭ':['Mucosolvan','Lazolvan']}, safety:'Пить много воды. Осторожно при язве желудка. Не принимать перед сном.' },
+        { name:'АЦЦ (Ацетилцистеин)', inn_ru:'Ацетилцистеин', inn_en:'Acetylcysteine', analogs:{'Европа':['ACC','Fluimucil','Acetylcysteine'],'Турция':['ACC','Fluimucil'],'Таиланд/Азия':['ACC','Fluimucil'],'США':['Mucomyst','NAC'],'ОАЭ':['ACC','Fluimucil']}, safety:'Не сочетать с противокашлевыми средствами. Осторожно при астме.' },
+        { name:'Бромгексин', inn_ru:'Бромгексин', inn_en:'Bromhexine', analogs:{'Европа':['Bisolvon','Bromhexin'],'Турция':['Bisolvon','Bromhexine'],'Таиланд/Азия':['Bisolvon','Bromhexine'],'США':['Bisolvon','—'],'ОАЭ':['Bisolvon','Bromhexine']}, safety:'Пить много воды. Не рекомендуется при язве желудка.' },
+        { name:'Стрепсилс (Антисептик для горла)', inn_ru:'Амилметакрезол + Дихлоробензиловый спирт', inn_en:'Amylmetacresol + Dichlorobenzyl alcohol', analogs:{'Европа':['Strepsils','Septolete','Neo-Angin'],'Турция':['Strepsils','Septolete'],'Таиланд/Азия':['Strepsils','Difflam'],'США':['Cepacol','Chloraseptic'],'ОАЭ':['Strepsils','Septolete']}, safety:'Не превышать 12 таблеток в сутки. Не жевать. Осторожно при диабете (содержит сахар).' },
+        { name:'Тантум Верде (Бензидамин)', inn_ru:'Бензидамин', inn_en:'Benzydamine', analogs:{'Европа':['Tantum Verde','Difflam'],'Турция':['Tantum Verde','Difflam'],'Таиланд/Азия':['Difflam','Tantum Verde'],'США':['Difflam','—'],'ОАЭ':['Tantum Verde','Difflam']}, safety:'Осторожно при аллергии на НПВС. Не глотать раствор в больших количествах.' },
+        { name:'Гексорал (Гексэтидин)', inn_ru:'Гексэтидин', inn_en:'Hexetidine', analogs:{'Европа':['Hexoral','Hextril'],'Турция':['Hexoral','—'],'Таиланд/Азия':['Hexoral','—'],'США':['Hexoral','—'],'ОАЭ':['Hexoral','Hextril']}, safety:'Не глотать. Не использовать у детей до 3 лет. Осторожно при аллергии.' },
+        { name:'Фарингосепт', inn_ru:'Амбазон', inn_en:'Ambazone', analogs:{'Европа':['Faringosept','—'],'Турция':['Faringosept','—'],'Таиланд/Азия':['Faringosept','—'],'США':['—','—'],'ОАЭ':['Faringosept','—']}, safety:'Осторожно при аллергии. Не превышать рекомендованную дозу.' },
+        { name:'Снуп (Ксилометазолин)', inn_ru:'Ксилометазолин', inn_en:'Xylometazoline', analogs:{'Европа':['Otrivin','Xylometazoline','Nasivin'],'Турция':['Otrivin','Xylometazoline'],'Таиланд/Азия':['Otrivin','Xylometazoline'],'США':['Otrivin','Afrin (Oxymetazoline)'],'ОАЭ':['Otrivin','Xylometazoline']}, safety:'Не применять более 5-7 дней. Вызывает привыкание. Осторожно при гипертонии.' },
+        { name:'Отривин (Ксилометазолин)', inn_ru:'Ксилометазолин', inn_en:'Xylometazoline', analogs:{'Европа':['Otrivin','Nasivin','Xylometazoline'],'Турция':['Otrivin','Xylometazoline'],'Таиланд/Азия':['Otrivin','Xylometazoline'],'США':['Otrivin','Afrin'],'ОАЭ':['Otrivin','Xylometazoline']}, safety:'См. Ксилометазолин. Не более 7 дней применения.' },
+        { name:'Називин (Оксиметазолин)', inn_ru:'Оксиметазолин', inn_en:'Oxymetazoline', analogs:{'Европа':['Nasivin','Afrin','Oxymetazoline'],'Турция':['Nasivin','Otrivin'],'Таиланд/Азия':['Nasivin','Afrin'],'США':['Afrin','Neo-Synephrine'],'ОАЭ':['Nasivin','Afrin']}, safety:'Не более 3-5 дней. Осторожно при сердечно-сосудистых заболеваниях.' },
+        { name:'Аквамарис (Морская вода)', inn_ru:'Морская вода', inn_en:'Sea water', analogs:{'Европа':['Physiomer','Sterimar','Marimer'],'Турция':['Physiomer','Sterimar'],'Таиланд/Азия':['Sterimar','Physiomer'],'США':['Ocean Spray','NeilMed'],'ОАЭ':['Sterimar','Physiomer']}, safety:'Безопасен при беременности и детям. Не имеет ограничений по длительности.' },
+        { name:'Супрастин (Хлоропирамин)', inn_ru:'Хлоропирамин', inn_en:'Chloropyramine', analogs:{'Европа':['Suprastin','Avapena'],'Турция':['Suprastin','Avapena'],'Таиланд/Азия':['Suprastin','—'],'США':['—','—'],'ОАЭ':['Suprastin','Avapena']}, safety:'Вызывает сонливость. Не управлять автомобилем. Осторожно при глаукоме.' },
+        { name:'Зиртек (Цетиризин)', inn_ru:'Цетиризин', inn_en:'Cetirizine', analogs:{'Европа':['Zyrtec','Cetirizine','Reactine'],'Турция':['Zyrtec','Cetirizine'],'Таиланд/Азия':['Zyrtec','Cetirizine'],'США':['Zyrtec','Reactine'],'ОАЭ':['Zyrtec','Cetirizine']}, safety:'Может вызывать сонливость. Осторожно при почечной недостаточности.' },
+        { name:'Кларитин (Лоратадин)', inn_ru:'Лоратадин', inn_en:'Loratadine', analogs:{'Европа':['Clarityn','Loratadine','Claritine'],'Турция':['Claritin','Loratadine'],'Таиланд/Азия':['Claritin','Loratadine'],'США':['Claritin','Alavert'],'ОАЭ':['Claritin','Loratadine']}, safety:'Менее седативен, чем препараты 1-го поколения. Осторожно при заболеваниях печени.' },
+        { name:'Супрастинекс (Левоцетиризин)', inn_ru:'Левоцетиризин', inn_en:'Levocetirizine', analogs:{'Европа':['Xyzal','Levocetirizine'],'Турция':['Xyzal','Levocetirizine'],'Таиланд/Азия':['Xyzal','Levocetirizine'],'США':['Xyzal'],'ОАЭ':['Xyzal','Levocetirizine']}, safety:'Может вызывать сонливость. Не превышать дозу. Осторожно при почечной недостаточности.' },
+        { name:'Тавегил (Клемастин)', inn_ru:'Клемастин', inn_en:'Clemastine', analogs:{'Европа':['Tavegil','Clemastine'],'Турция':['Tavegil','Clemastine'],'Таиланд/Азия':['Tavegil','—'],'США':['Tavist','Clemastine'],'ОАЭ':['Tavegil','Clemastine']}, safety:'Вызывает выраженную сонливость. Не управлять автомобилем.' },
+        { name:'Фенистил (Диметинден)', inn_ru:'Диметинден', inn_en:'Dimetindene', analogs:{'Европа':['Fenistil','Dimetindene'],'Турция':['Fenistil','Dimetindene'],'Таиланд/Азия':['Fenistil','—'],'США':['—','—'],'ОАЭ':['Fenistil','Dimetindene']}, safety:'Может вызывать сонливость. Осторожно у детей до 1 года.' },
+        { name:'Смекта (Смектит диоктаэдрический)', inn_ru:'Смектит диоктаэдрический', inn_en:'Dioctahedral smectite', analogs:{'Европа':['Smecta','Diosmectite'],'Турция':['Smecta','Diosmectite'],'Таиланд/Азия':['Smecta','Diosmectite'],'США':['Smecta','—'],'ОАЭ':['Smecta','Diosmectite']}, safety:'Принимать отдельно от других лекарств (интервал 1-2 часа). Осторожно при запорах.' },
+        { name:'Энтеросгель (Полиметилсилоксан)', inn_ru:'Полиметилсилоксана полигидрат', inn_en:'Polymethylsiloxane polyhydrate', analogs:{'Европа':['Enterosgel','—'],'Турция':['Enterosgel','—'],'Таиланд/Азия':['Enterosgel','—'],'США':['—','—'],'ОАЭ':['Enterosgel','—']}, safety:'Принимать между приёмами пищи. Обильное питьё. Осторожно при непроходимости кишечника.' },
+        { name:'Активированный уголь', inn_ru:'Уголь активированный', inn_en:'Activated charcoal', analogs:{'Европа':['Kohle-Compretten','Carbomix'],'Турция':['Activated carbon','—'],'Таиланд/Азия':['Activated carbon','—'],'США':['Actidose','CharcoAid'],'ОАЭ':['Activated carbon','—']}, safety:'Принимать отдельно от других лекарств. Может вызвать запор. Не применять при отравлении кислотами/щелочами.' },
+        { name:'Полисорб (Кремния диоксид)', inn_ru:'Кремния диоксид коллоидный', inn_en:'Colloidal silicon dioxide', analogs:{'Европа':['Polysorb','—'],'Турция':['Polysorb','—'],'Таиланд/Азия':['Polysorb','—'],'США':['—','—'],'ОАЭ':['Polysorb','—']}, safety:'Принимать за 1 час до еды или через 2 часа после. Обильное питьё.' },
+        { name:'Линекс (Пробиотик)', inn_ru:'Lactobacillus acidophilus + Bifidobacterium infantis + Enterococcus faecium', inn_en:'Probiotic blend', analogs:{'Европа':['Linex','Enterol','Lactoflorene'],'Турция':['Linex','Enterol'],'Таиланд/Азия':['Linex','Enterol'],'США':['Culturelle','Align'],'ОАЭ':['Linex','Enterol']}, safety:'Не требует рецепта. Хранить в прохладном месте. Осторожно при иммунодефиците.' },
+        { name:'Мезим (Панкреатин)', inn_ru:'Панкреатин', inn_en:'Pancreatin', analogs:{'Европа':['Mezym','Creon','Pankreatin'],'Турция':['Mezym','Creon'],'Таиланд/Азия':['Mezym','Creon'],'США':['Creon','Zenpep'],'ОАЭ':['Mezym','Creon']}, safety:'Принимать во время еды. Не разжёвывать. Осторожно при остром панкреатите.' },
+        { name:'Фестал (Панкреатин+)', inn_ru:'Панкреатин + Жёлчные кислоты + Гемицеллюлоза', inn_en:'Pancreatin + Bile acids + Hemicellulose', analogs:{'Европа':['Festal','Enzym-Lefax'],'Турция':['Festal','—'],'Таиланд/Азия':['Festal','—'],'США':['—','—'],'ОАЭ':['Festal','—']}, safety:'Осторожно при заболеваниях печени и кишечной непроходимости.' },
+        { name:'Но-шпа (Дротаверин)', inn_ru:'Дротаверин', inn_en:'Drotaverine', analogs:{'Европа':['No-Spa','Drotaverine'],'Турция':['No-Spa','Drotaverin'],'Таиланд/Азия':['No-Spa','Drotaverine'],'США':['—','—'],'ОАЭ':['No-Spa','Drotaverine']}, safety:'Осторожно при гипотонии и сердечно-сосудистых заболеваниях. Не применять при инфаркте.' },
+        { name:'Папаверин', inn_ru:'Папаверин', inn_en:'Papaverine', analogs:{'Европа':['Papaverine','—'],'Турция':['Papaverin','—'],'Таиланд/Азия':['Papaverine','—'],'США':['Papaverine','—'],'ОАЭ':['Papaverine','—']}, safety:'Осторожно при гипотонии. Не применять при AV-блокаде.' },
+        { name:'Драмина (Дименгидринат)', inn_ru:'Дименгидринат', inn_en:'Dimenhydrinate', analogs:{'Европа':['Dramamine','Vomex','Dimenhydrinate'],'Турция':['Dramamine','Vomex'],'Таиланд/Азия':['Dramamine','Vomex'],'США':['Dramamine','Triptone'],'ОАЭ':['Dramamine','Vomex']}, safety:'Вызывает сонливость. Не управлять автомобилем. Осторожно при глаукоме.' },
+        { name:'Авиа-море (Дименгидринат+)', inn_ru:'Дименгидринат + Кофеин + Пиридоксин', inn_en:'Dimenhydrinate + Caffeine + Pyridoxine', analogs:{'Европа':['Vomex','Dramamine'],'Турция':['Vomex','Dramamine'],'Таиланд/Азия':['Dramamine','Vomex'],'США':['Dramamine','—'],'ОАЭ':['Vomex','Dramamine']}, safety:'Содержит кофеин. Может вызывать сонливость. Не превышать дозу.' },
+        { name:'Бонин (Меклозин)', inn_ru:'Меклозин', inn_en:'Meclozine', analogs:{'Европа':['Bonine','Postafen','Meclozine'],'Турция':['Bonine','—'],'Таиланд/Азия':['Bonine','—'],'США':['Bonine','Antivert'],'ОАЭ':['Bonine','Postafen']}, safety:'Вызывает сонливость. Не применять у детей до 12 лет без врача.' },
+        { name:'Имодиум (Лоперамид)', inn_ru:'Лоперамид', inn_en:'Loperamide', analogs:{'Европа':['Imodium','Loperamide'],'Турция':['Imodium','Loperamide'],'Таиланд/Азия':['Imodium','Loperamide'],'США':['Imodium','Diamode'],'ОАЭ':['Imodium','Loperamide']}, safety:'Не применять при кровавом поносе и высокой температуре. Осторожно при печёночной недостаточности.' },
+        { name:'Энтерол (Сахаромицеты буларди)', inn_ru:'Saccharomyces boulardii', inn_en:'Saccharomyces boulardii', analogs:{'Европа':['Enterol','Ultra-Levure'],'Турция':['Enterol','—'],'Таиланд/Азия':['Enterol','—'],'США':['Florastor','—'],'ОАЭ':['Enterol','Ultra-Levure']}, safety:'Не сочетать с противогрибковыми препаратами. Осторожно при иммунодефиците.' },
+        { name:'Регидрон (Регидратация)', inn_ru:'Натрия хлорид + Калия хлорид + Натрия цитрат + Декстроза', inn_en:'Oral rehydration salts', analogs:{'Европа':['Rehidrat','Elotrans','Oralpadon'],'Турция':['Rehidrat','—'],'Таиланд/Азия':['Rehidrat','—'],'США':['Pedialyte','CeraLyte'],'ОАЭ':['Rehidrat','Elotrans']}, safety:'Применять при обезвоживании. Готовить строго по инструкции. Осторожно при сахарном диабете.' },
+        { name:'Гастал (Антацид)', inn_ru:'Алюминия гидроксид + Магния гидроксид + Симетикон', inn_en:'Aluminium hydroxide + Magnesium hydroxide + Simethicone', analogs:{'Европа':['Gastal','Maalox','Almagel'],'Турция':['Gastal','Maalox'],'Таиланд/Азия':['Gastal','Maalox'],'США':['Maalox','Mylanta'],'ОАЭ':['Gastal','Maalox']}, safety:'Осторожно при почечной недостаточности. Принимать за 1 час до или через 2 часа после еды.' },
+        { name:'Маалокс (Антацид)', inn_ru:'Алюминия гидроксид + Магния гидроксид', inn_en:'Aluminium hydroxide + Magnesium hydroxide', analogs:{'Европа':['Maalox','Mylanta'],'Турция':['Maalox','—'],'Таиланд/Азия':['Maalox','—'],'США':['Maalox','Mylanta'],'ОАЭ':['Maalox','—']}, safety:'Осторожно при почечной недостаточности. Может вызывать запор или диарею.' },
+        { name:'Омепразол', inn_ru:'Омепразол', inn_en:'Omeprazole', analogs:{'Европа':['Losec','Omeprazole','Antra'],'Турция':['Losec','Omeprazol'],'Таиланд/Азия':['Losec','Omeprazole'],'США':['Prilosec','Omeprazole'],'ОАЭ':['Losec','Omeprazole']}, safety:'Принимать до еды. Курс не более 14 дней без врача. Осторожно при длительном применении.' },
+        { name:'Фосфалюгель (Антацид)', inn_ru:'Алюминия фосфат', inn_en:'Aluminium phosphate', analogs:{'Европа':['Phosphalugel','—'],'Турция':['Phosphalugel','—'],'Таиланд/Азия':['Phosphalugel','—'],'США':['—','—'],'ОАЭ':['Phosphalugel','—']}, safety:'Осторожно при почечной недостаточности. Принимать отдельно от других лекарств.' },
+        { name:'Алмагель (Антацид)', inn_ru:'Алюминия гидроксид + Магния гидроксид', inn_en:'Aluminium hydroxide + Magnesium hydroxide', analogs:{'Европа':['Almagel','Maalox'],'Турция':['Almagel','—'],'Таиланд/Азия':['Almagel','—'],'США':['Maalox','Mylanta'],'ОАЭ':['Almagel','—']}, safety:'Осторожно при почечной недостаточности. Может вызывать сонливость.' },
+        { name:'Дюфалак (Лактулоза)', inn_ru:'Лактулоза', inn_en:'Lactulose', analogs:{'Европа':['Duphalac','Lactulose'],'Турция':['Duphalac','Laktuloz'],'Таиланд/Азия':['Duphalac','Lactulose'],'США':['Duphalac','Kristalose'],'ОАЭ':['Duphalac','Lactulose']}, safety:'Может вызывать вздутие в первые дни. Осторожно при непроходимости кишечника.' },
+        { name:'Глицериновые свечи', inn_ru:'Глицерол', inn_en:'Glycerol', analogs:{'Европа':['Glycerin suppositories','Glycilax'],'Турция':['Glycerin suppositories','—'],'Таиланд/Азия':['Glycerin suppositories','—'],'США':['Glycerin suppositories','—'],'ОАЭ':['Glycerin suppositories','—']}, safety:'Применять при запорах. Не использовать при трещинах заднего прохода в острый период.' },
+        { name:'Вазелин (наружное)', inn_ru:'Вазелин', inn_en:'Petroleum jelly', analogs:{'Европа':['Vaseline','Vaselina'],'Турция':['Vazelin','—'],'Таиланд/Азия':['Vaseline','—'],'США':['Vaseline','—'],'ОАЭ':['Vaseline','—']}, safety:'Только для наружного применения. Не наносить на глубокие раны.' },
+        { name:'Мирамистин (Антисептик)', inn_ru:'Бензилдиметил-миристоиламино-пропиламмоний', inn_en:'Benzalkonium chloride (аналог)', analogs:{'Европа':['Myramistin','—'],'Турция':['Myramistin','—'],'Таиланд/Азия':['Myramistin','—'],'США':['Benzalkonium chloride','—'],'ОАЭ':['Myramistin','—']}, safety:'Не глотать. Не применять при аллергии на компоненты. Осторожно при беременности.' },
+        { name:'Хлоргексидин (Антисептик)', inn_ru:'Хлоргексидин', inn_en:'Chlorhexidine', analogs:{'Европа':['Chlorhexidine','Hibiscrub'],'Турция':['Chlorhexidine','—'],'Таиланд/Азия':['Chlorhexidine','—'],'США':['Chlorhexidine','Hibiclens'],'ОАЭ':['Chlorhexidine','Hibiscrub']}, safety:'Только для наружного применения. Не попадать в глаза и уши. Осторожно при аллергии.' },
+        { name:'Перекись водорода (Антисептик)', inn_ru:'Водорода пероксид', inn_en:'Hydrogen peroxide', analogs:{'Европа':['Hydrogen peroxide','—'],'Турция':['Hydrogen peroxide','—'],'Таиланд/Азия':['Hydrogen peroxide','—'],'США':['Hydrogen peroxide','—'],'ОАЭ':['Hydrogen peroxide','—']}, safety:'Только для наружного применения. Не применять на глубокие раны. Хранить в недоступном месте.' },
+
+        // ---------- РАСШИРЕНИЕ 1 (+50) ----------
+        { name:'Ксилометазолин (спрей)', inn_ru:'Ксилометазолин', inn_en:'Xylometazoline', analogs:{'Европа':['Otrivin','Nasivin','Xylometazoline'],'Турция':['Otrivin','Xylometazoline'],'Таиланд/Азия':['Otrivin','Xylometazoline'],'США':['Otrivin','Afrin (Oxymetazoline)'],'ОАЭ':['Otrivin','Xylometazoline']}, safety:'Не более 5-7 дней. Вызывает привыкание. Осторожно при гипертонии.' },
+        { name:'Оксиметазолин (спрей)', inn_ru:'Оксиметазолин', inn_en:'Oxymetazoline', analogs:{'Европа':['Nasivin','Afrin','Oxymetazoline'],'Турция':['Nasivin','Otrivin'],'Таиланд/Азия':['Nasivin','Afrin'],'США':['Afrin','Neo-Synephrine'],'ОАЭ':['Nasivin','Afrin']}, safety:'Не более 3-5 дней. Осторожно при сердечно-сосудистых заболеваниях.' },
+        { name:'Фенилэфрин (капли в нос)', inn_ru:'Фенилэфрин', inn_en:'Phenylephrine', analogs:{'Европа':['Vibrocil','Neo-Synephrine'],'Турция':['Vibrocil','Otrivin (комб.)'],'Таиланд/Азия':['Vibrocil','Sudafed PE'],'США':['Sudafed PE','Neo-Synephrine'],'ОАЭ':['Vibrocil','Sudafed PE']}, safety:'Не более 5 дней. Осторожно при гипертонии и заболеваниях щитовидной железы.' },
+        { name:'Морская вода (спрей для носа)', inn_ru:'Морская вода', inn_en:'Sea water (isotonic)', analogs:{'Европа':['Sterimar','Physiomer','Marimer'],'Турция':['Sterimar','Physiomer'],'Таиланд/Азия':['Sterimar','Physiomer'],'США':['Ocean Spray','NeilMed'],'ОАЭ':['Sterimar','Physiomer']}, safety:'Безопасен при беременности и детям. Не имеет ограничений по длительности.' },
+        { name:'Декстрометорфан (сироп от кашля)', inn_ru:'Декстрометорфан', inn_en:'Dextromethorphan', analogs:{'Европа':['Tussidane','Dextromethorphan'],'Турция':['Tussidane','—'],'Таиланд/Азия':['Dextromethorphan','—'],'США':['Robitussin DM','Delsym'],'ОАЭ':['Tussidane','Robitussin']}, safety:'Не превышать дозу. При высоких дозах возможна спутанность сознания.' },
+        { name:'Гвайфенезин (отхаркивающее)', inn_ru:'Гвайфенезин', inn_en:'Guaifenesin', analogs:{'Европа':['Guaifenesin','Tussin'],'Турция':['Guaifenesin','—'],'Таиланд/Азия':['Guaifenesin','—'],'США':['Mucinex','Robitussin'],'ОАЭ':['Guaifenesin','Mucinex']}, safety:'Пить много воды. При высоких дозах возможна головная боль.' },
+        { name:'Бензонатат (от кашля)', inn_ru:'Бензонатат', inn_en:'Benzonatate', analogs:{'Европа':['Tessalon','Benzonatate'],'Турция':['—','—'],'Таиланд/Азия':['—','—'],'США':['Tessalon Perles'],'ОАЭ':['Tessalon','—']}, safety:'Не разжевывать капсулы (риск онемения горла). Осторожно при аллергии.' },
+        { name:'Пантенол (крем/спрей от ожогов)', inn_ru:'Декспантенол', inn_en:'Dexpanthenol', analogs:{'Европа':['Bepanthen','Panthenol'],'Турция':['Bepanthen','Panthenol'],'Таиланд/Азия':['Bepanthen','Panthenol'],'США':['Bepanthen','Panthenol'],'ОАЭ':['Bepanthen','Panthenol']}, safety:'Только для наружного применения. Не наносить на глубокие и инфицированные раны.' },
+        { name:'Антисептический крем от ожогов', inn_ru:'Цетримид + Хлоргексидин', inn_en:'Cetrimide + Chlorhexidine', analogs:{'Европа':['Savlon','Acriflex'],'Турция':['Savlon','—'],'Таиланд/Азия':['Savlon','—'],'США':['Neosporin (комб.)','Polysporin'],'ОАЭ':['Savlon','—']}, safety:'Только для наружного применения. Не применять при аллергии на компоненты.' },
+        { name:'Дименгидринат (от укачивания)', inn_ru:'Дименгидринат', inn_en:'Dimenhydrinate', analogs:{'Европа':['Dramamine','Vomex','Dimenhydrinate'],'Турция':['Dramamine','Vomex'],'Таиланд/Азия':['Dramamine','Vomex'],'США':['Dramamine','Triptone'],'ОАЭ':['Dramamine','Vomex']}, safety:'Вызывает сонливость. Не управлять автомобилем. Осторожно при глаукоме.' },
+        { name:'Меклозин (от укачивания)', inn_ru:'Меклозин', inn_en:'Meclozine', analogs:{'Европа':['Bonine','Postafen','Meclozine'],'Турция':['Bonine','—'],'Таиланд/Азия':['Bonine','—'],'США':['Bonine','Antivert'],'ОАЭ':['Bonine','Postafen']}, safety:'Вызывает сонливость. Не применять у детей до 12 лет без врача.' },
+        { name:'Скополамин (пластырь от укачивания)', inn_ru:'Скополамин', inn_en:'Scopolamine', analogs:{'Европа':['Scopoderm','Transderm Scop'],'Турция':['Scopoderm','—'],'Таиланд/Азия':['Scopoderm','—'],'США':['Transderm Scop'],'ОАЭ':['Scopoderm','—']}, safety:'Наклеивать за 4 часа до поездки. Осторожно при глаукоме. Не более 72 часов.' },
+        { name:'Хлорфенирамин (капли глазные от аллергии)', inn_ru:'Хлорфенирамин', inn_en:'Chlorphenamine', analogs:{'Европа':['Chlorphenamine','—'],'Турция':['—','—'],'Таиланд/Азия':['—','—'],'США':['Chlor-Trimeton','—'],'ОАЭ':['—','—']}, safety:'Может вызывать сонливость. Не носить контактные линзы во время применения.' },
+        { name:'Нафазолин (капли глазные)', inn_ru:'Нафазолин', inn_en:'Naphazoline', analogs:{'Европа':['Naphazoline','—'],'Турция':['Naphazoline','—'],'Таиланд/Азия':['Naphazoline','—'],'США':['Clear Eyes','Visine'],'ОАЭ':['Naphazoline','—']}, safety:'Не более 3-5 дней. Осторожно при гипертонии.' },
+        { name:'Хлорамфеникол (капли глазные)', inn_ru:'Хлорамфеникол', inn_en:'Chloramphenicol', analogs:{'Европа':['Chloramphenicol','—'],'Турция':['Chloramphenicol','—'],'Таиланд/Азия':['Chloramphenicol','—'],'США':['Chloramphenicol','—'],'ОАЭ':['Chloramphenicol','—']}, safety:'Применять при бактериальном конъюнктивите. Не более 5 дней без врача.' },
+        { name:'Оливковое масло (капли ушные)', inn_ru:'Оливковое масло', inn_en:'Olive oil', analogs:{'Европа':['Olive oil ear drops','—'],'Турция':['Olive oil ear drops','—'],'Таиланд/Азия':['Olive oil ear drops','—'],'США':['Olive oil ear drops','—'],'ОАЭ':['Olive oil ear drops','—']}, safety:'Для размягчения серных пробок. Не применять при перфорации барабанной перепонки.' },
+        { name:'Гидрокортизон (крем)', inn_ru:'Гидрокортизон', inn_en:'Hydrocortisone', analogs:{'Европа':['Cortizone','Hydrocortisone'],'Турция':['Cortizone','—'],'Таиланд/Азия':['Cortizone','—'],'США':['Cortizone-10','Preparation H'],'ОАЭ':['Cortizone','—']}, safety:'Только для наружного применения. Не наносить на лицо без врача. Курс не более 7 дней.' },
+        { name:'Лидокаин (гель от ожогов)', inn_ru:'Лидокаин', inn_en:'Lidocaine', analogs:{'Европа':['Burn-jel','Lidocaine'],'Турция':['Burn-jel','—'],'Таиланд/Азия':['Burn-jel','—'],'США':['Burn-jel','Solarcaine'],'ОАЭ':['Burn-jel','—']}, safety:'Только для наружного применения. Не наносить на обширные участки кожи.' },
+        { name:'Бензокаин (гель для полости рта)', inn_ru:'Бензокаин', inn_en:'Benzocaine', analogs:{'Европа':['Orajel','—'],'Турция':['Orajel','—'],'Таиланд/Азия':['Orajel','—'],'США':['Orajel','Anbesol'],'ОАЭ':['Orajel','—']}, safety:'Не применять у детей до 2 лет. Осторожно при аллергии на анестетики.' },
+        { name:'Смектит диоктаэдрический (сорбент)', inn_ru:'Смектит диоктаэдрический', inn_en:'Dioctahedral smectite', analogs:{'Европа':['Smecta','Diosmectite'],'Турция':['Smecta','Diosmectite'],'Таиланд/Азия':['Smecta','Diosmectite'],'США':['Smecta','—'],'ОАЭ':['Smecta','Diosmectite']}, safety:'Принимать отдельно от других лекарств. Осторожно при запорах.' },
+        { name:'Лигнин гидролизный (сорбент)', inn_ru:'Лигнин гидролизный', inn_en:'Hydrolytic lignin', analogs:{'Европа':['Polyphepan','—'],'Турция':['Polyphepan','—'],'Таиланд/Азия':['Polyphepan','—'],'США':['—','—'],'ОАЭ':['Polyphepan','—']}, safety:'Не применять при обострении язвенной болезни.' },
+        { name:'Повидон (сорбент)', inn_ru:'Повидон', inn_en:'Povidone', analogs:{'Европа':['Enterodes','—'],'Турция':['Enterodes','—'],'Таиланд/Азия':['Enterodes','—'],'США':['—','—'],'ОАЭ':['Enterodes','—']}, safety:'Применять при интоксикациях. Не заменяет экстренную медицинскую помощь.' },
+        { name:'Активированный уголь (сорбент)', inn_ru:'Уголь активированный', inn_en:'Activated charcoal', analogs:{'Европа':['Kohle-Compretten','Carbomix'],'Турция':['Activated carbon','—'],'Таиланд/Азия':['Activated carbon','—'],'США':['Actidose','CharcoAid'],'ОАЭ':['Activated carbon','—']}, safety:'Принимать отдельно от других лекарств. Может вызвать запор.' },
+        { name:'Полисорб (сорбент)', inn_ru:'Кремния диоксид коллоидный', inn_en:'Colloidal silicon dioxide', analogs:{'Европа':['Polysorb','—'],'Турция':['Polysorb','—'],'Таиланд/Азия':['Polysorb','—'],'США':['—','—'],'ОАЭ':['Polysorb','—']}, safety:'Принимать за 1 час до еды. Обильное питьё.' },
+        { name:'Энтеросгель (сорбент)', inn_ru:'Полиметилсилоксана полигидрат', inn_en:'Polymethylsiloxane polyhydrate', analogs:{'Европа':['Enterosgel','—'],'Турция':['Enterosgel','—'],'Таиланд/Азия':['Enterosgel','—'],'США':['—','—'],'ОАЭ':['Enterosgel','—']}, safety:'Принимать между приёмами пищи. Осторожно при непроходимости кишечника.' },
+        { name:'Лактулоза (сорбент/слабительное)', inn_ru:'Лактулоза', inn_en:'Lactulose', analogs:{'Европа':['Duphalac','Lactulose'],'Турция':['Duphalac','Laktuloz'],'Таиланд/Азия':['Duphalac','Lactulose'],'США':['Duphalac','Kristalose'],'ОАЭ':['Duphalac','Lactulose']}, safety:'Может вызывать вздутие в первые дни. Осторожно при непроходимости кишечника.' },
+        { name:'Бисмута субсалицилат (от диареи)', inn_ru:'Бисмута субсалицилат', inn_en:'Bismuth subsalicylate', analogs:{'Европа':['Pepto-Bismol','—'],'Турция':['Pepto-Bismol','—'],'Таиланд/Азия':['Pepto-Bismol','—'],'США':['Pepto-Bismol','Kaopectate'],'ОАЭ':['Pepto-Bismol','—']}, safety:'Не применять у детей (риск синдрома Рейе). Может окрашивать язык и стул в тёмный цвет.' },
+        { name:'Оральные регидратационные соли', inn_ru:'Натрия хлорид + Калия хлорид + Натрия цитрат + Декстроза', inn_en:'Oral rehydration salts', analogs:{'Европа':['Rehidrat','Elotrans','Oralpadon'],'Турция':['Rehidrat','—'],'Таиланд/Азия':['Rehidrat','—'],'США':['Pedialyte','CeraLyte'],'ОАЭ':['Rehidrat','Elotrans']}, safety:'Применять при обезвоживании. Готовить строго по инструкции.' },
+        { name:'Домперидон (от тошноты)', inn_ru:'Домперидон', inn_en:'Domperidone', analogs:{'Европа':['Motilium','Domperidone'],'Турция':['Motilium','—'],'Таиланд/Азия':['Motilium','—'],'США':['—','—'],'ОАЭ':['Motilium','—']}, safety:'Осторожно при сердечно-сосудистых заболеваниях. Не превышать дозу.' },
+        { name:'Метоклопрамид (от тошноты)', inn_ru:'Метоклопрамид', inn_en:'Metoclopramide', analogs:{'Европа':['Cerucal','Metoclopramide'],'Турция':['Cerucal','—'],'Таиланд/Азия':['Cerucal','—'],'США':['Reglan','Metoclopramide'],'ОАЭ':['Cerucal','—']}, safety:'Не применять у детей. Осторожно при эпилепсии.' },
+        { name:'Омепразол (от изжоги)', inn_ru:'Омепразол', inn_en:'Omeprazole', analogs:{'Европа':['Losec','Omeprazole','Antra'],'Турция':['Losec','Omeprazol'],'Таиланд/Азия':['Losec','Omeprazole'],'США':['Prilosec','Omeprazole'],'ОАЭ':['Losec','Omeprazole']}, safety:'Принимать до еды. Курс не более 14 дней без врача.' },
+        { name:'Фамотидин (от изжоги)', inn_ru:'Фамотидин', inn_en:'Famotidine', analogs:{'Европа':['Pepcid','Famotidine'],'Турция':['Pepcid','—'],'Таиланд/Азия':['Pepcid','—'],'США':['Pepcid AC','Zantac (комб.)'],'ОАЭ':['Pepcid','—']}, safety:'Принимать при изжоге. Осторожно при заболеваниях почек.' },
+        { name:'Кальция карбонат (антацид)', inn_ru:'Кальция карбонат', inn_en:'Calcium carbonate', analogs:{'Европа':['Tums','—'],'Турция':['Tums','—'],'Таиланд/Азия':['Tums','—'],'США':['Tums','Rolaids'],'ОАЭ':['Tums','—']}, safety:'Не превышать дозу. Может вызывать запор.' },
+        { name:'Алгинат натрия (от рефлюкса)', inn_ru:'Алгинат натрия + Калия гидрокарбонат', inn_en:'Sodium alginate + Potassium bicarbonate', analogs:{'Европа':['Gaviscon','—'],'Турция':['Gaviscon','—'],'Таиланд/Азия':['Gaviscon','—'],'США':['Gaviscon','—'],'ОАЭ':['Gaviscon','—']}, safety:'Принимать после еды и перед сном. Осторожно при почечной недостаточности.' },
+        { name:'Лоперамид (от диареи)', inn_ru:'Лоперамид', inn_en:'Loperamide', analogs:{'Европа':['Imodium','Loperamide'],'Турция':['Imodium','Loperamide'],'Таиланд/Азия':['Imodium','Loperamide'],'США':['Imodium','Diamode'],'ОАЭ':['Imodium','Loperamide']}, safety:'Не применять при кровавом поносе и высокой температуре.' },
+        { name:'Сеннозиды (слабительное)', inn_ru:'Сеннозиды A и B', inn_en:'Senna glycosides', analogs:{'Европа':['Senokot','—'],'Турция':['Senokot','—'],'Таиланд/Азия':['Senokot','—'],'США':['Senokot','Ex-Lax'],'ОАЭ':['Senokot','—']}, safety:'Не применять более 7 дней. Может вызывать спазмы.' },
+        { name:'Глицерол (свечи)', inn_ru:'Глицерол', inn_en:'Glycerol', analogs:{'Европа':['Glycerin suppositories','Glycilax'],'Турция':['Glycerin suppositories','—'],'Таиланд/Азия':['Glycerin suppositories','—'],'США':['Glycerin suppositories','—'],'ОАЭ':['Glycerin suppositories','—']}, safety:'Применять при запорах. Не использовать при трещинах в острый период.' },
+        { name:'Декспантенол (мазь для глаз)', inn_ru:'Декспантенол', inn_en:'Dexpanthenol', analogs:{'Европа':['Bepanthen Eye','—'],'Турция':['Bepanthen Eye','—'],'Таиланд/Азия':['Bepanthen Eye','—'],'США':['—','—'],'ОАЭ':['Bepanthen Eye','—']}, safety:'Для заживления роговицы. Не носить линзы во время применения.' },
+        { name:'Искусственная слеза (капли)', inn_ru:'Гипромеллоза', inn_en:'Hypromellose', analogs:{'Европа':['Artelac','Systane'],'Турция':['Artelac','Systane'],'Таиланд/Азия':['Artelac','Systane'],'США':['Systane','Refresh Tears'],'ОАЭ':['Artelac','Systane']}, safety:'Применять при сухости глаз. Не использовать при инфекции глаз.' },
+        { name:'Тетрагидрозолин (капли глазные)', inn_ru:'Тетрагидрозолин', inn_en:'Tetrahydrozoline', analogs:{'Европа':['Visine','—'],'Турция':['Visine','—'],'Таиланд/Азия':['Visine','—'],'США':['Visine','Clear Eyes'],'ОАЭ':['Visine','—']}, safety:'Не более 3-5 дней. Осторожно при гипертонии.' },
+        { name:'Карбоновая кислота (ушные капли)', inn_ru:'Салициловая кислота', inn_en:'Salicylic acid', analogs:{'Европа':['—','—'],'Турция':['—','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['—','—']}, safety:'Только для наружного применения. Не применять при перфорации перепонки.' },
+        { name:'Борная кислота (ушные капли)', inn_ru:'Борная кислота + Прокаин', inn_en:'Boric acid + Procaine', analogs:{'Европа':['—','—'],'Турция':['—','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['—','—']}, safety:'Только для наружного применения. Не применять при перфорации перепонки.' },
+        { name:'Масло чайного дерева (антисептик)', inn_ru:'Масло чайного дерева', inn_en:'Tea tree oil', analogs:{'Европа':['Tea tree oil','—'],'Турция':['Tea tree oil','—'],'Таиланд/Азия':['Tea tree oil','—'],'США':['Tea tree oil','—'],'ОАЭ':['Tea tree oil','—']}, safety:'Только для наружного применения. Не глотать. Возможна аллергия.' },
+        { name:'Каламин (лосьон от зуда)', inn_ru:'Каламин', inn_en:'Calamine', analogs:{'Европа':['Calamine lotion','—'],'Турция':['Calamine lotion','—'],'Таиланд/Азия':['Calamine lotion','—'],'США':['Caladryl','Calamine'],'ОАЭ':['Calamine lotion','—']}, safety:'Только для наружного применения. Не наносить на открытые раны.' },
+        { name:'Противогрибковый крем (клотримазол)', inn_ru:'Клотримазол', inn_en:'Clotrimazole', analogs:{'Европа':['Canesten','Clotrimazole'],'Турция':['Canesten','—'],'Таиланд/Азия':['Canesten','—'],'США':['Lotrimin','Canesten'],'ОАЭ':['Canesten','—']}, safety:'Применять при грибковых инфекциях кожи. Курс не менее 2-4 недель.' },
+        { name:'Противогрибковый крем (тербинафин)', inn_ru:'Тербинафин', inn_en:'Terbinafine', analogs:{'Европа':['Lamisil','Terbinafine'],'Турция':['Lamisil','—'],'Таиланд/Азия':['Lamisil','—'],'США':['Lamisil AT'],'ОАЭ':['Lamisil','—']}, safety:'Применять при грибке стопы. Курс 1-2 недели. Не наносить на лицо.' },
+        { name:'Противовирусный крем (ацикловир)', inn_ru:'Ацикловир', inn_en:'Aciclovir', analogs:{'Европа':['Zovirax','Aciclovir'],'Турция':['Zovirax','—'],'Таиланд/Азия':['Zovirax','—'],'США':['Abreva','Zovirax'],'ОАЭ':['Zovirax','—']}, safety:'Применять при герпесе на губах. Наносить при первых симптомах.' },
+        { name:'Гидрокортизон (свечи ректальные)', inn_ru:'Гидрокортизон', inn_en:'Hydrocortisone', analogs:{'Европа':['Preparation H','—'],'Турция':['Preparation H','—'],'Таиланд/Азия':['Preparation H','—'],'США':['Preparation H','Anusol'],'ОАЭ':['Preparation H','—']}, safety:'Применять при геморрое. Курс не более 7 дней без врача.' },
+        { name:'Бензидамин (спрей для горла)', inn_ru:'Бензидамин', inn_en:'Benzydamine', analogs:{'Европа':['Tantum Verde','Difflam'],'Турция':['Tantum Verde','Difflam'],'Таиланд/Азия':['Difflam','Tantum Verde'],'США':['Difflam','—'],'ОАЭ':['Tantum Verde','Difflam']}, safety:'Осторожно при аллергии на НПВС. Не глотать раствор в больших количествах.' },
+        { name:'Флурбипрофен (таблетки для горла)', inn_ru:'Флурбипрофен', inn_en:'Flurbiprofen', analogs:{'Европа':['Strefen','—'],'Турция':['Strefen','—'],'Таиланд/Азия':['Strefen','—'],'США':['—','—'],'ОАЭ':['Strefen','—']}, safety:'Осторожно при язве желудка. Не превышать дозу.' },
+        { name:'Лидокаин (спрей для горла)', inn_ru:'Лидокаин', inn_en:'Lidocaine', analogs:{'Европа':['Strepsils (комб.)','—'],'Турция':['Strepsils (комб.)','—'],'Таиланд/Азия':['Strepsils (комб.)','—'],'США':['Chloraseptic','Cepacol'],'ОАЭ':['Strepsils (комб.)','—']}, safety:'Не превышать дозу. Осторожно при аллергии на анестетики.' },
+        { name:'Ментол (леденцы от горла)', inn_ru:'Ментол', inn_en:'Menthol', analogs:{'Европа':['Halls','—'],'Турция':['Halls','—'],'Таиланд/Азия':['Halls','—'],'США':['Halls','Ricola'],'ОАЭ':['Halls','—']}, safety:'Не применять у детей до 4 лет (риск удушья).' },
+        { name:'Цинк (леденцы от горла)', inn_ru:'Цинка глюконат', inn_en:'Zinc gluconate', analogs:{'Европа':['Zinc','—'],'Турция':['Zinc','—'],'Таиланд/Азия':['Zinc','—'],'США':['Zicam','Cold-EEZE'],'ОАЭ':['Zinc','—']}, safety:'Может сократить длительность простуды. Не превышать дозу.' },
+        { name:'Экстракт пеларгонии (от насморка)', inn_ru:'Пеларгонии экстракт', inn_en:'Pelargonium extract', analogs:{'Европа':['Umckaloabo','—'],'Турция':['Umckaloabo','—'],'Таиланд/Азия':['Umckaloabo','—'],'США':['Umcka','—'],'ОАЭ':['Umckaloabo','—']}, safety:'Применять при остром бронхите. Осторожно при заболеваниях печени.' },
+        { name:'Эфирные масла (ингаляции)', inn_ru:'Масло эвкалипта + Масло мяты + Камфора', inn_en:'Eucalyptus oil + Peppermint oil + Camphor', analogs:{'Европа':['Bronchial Balsam','—'],'Турция':['Bronchial Balsam','—'],'Таиланд/Азия':['Bronchial Balsam','—'],'США':['Vicks VapoRub','—'],'ОАЭ':['Bronchial Balsam','—']}, safety:'Только для наружного применения. Не наносить на лицо детям до 2 лет.' },
+
+        // ---------- РАСШИРЕНИЕ 2 (+50) ----------
+        { name:'Трамазолин (капли в нос)', inn_ru:'Трамазолин', inn_en:'Tramazoline', analogs:{'Европа':['Rhinospray','Tramazoline'],'Турция':['Rhinospray','—'],'Таиланд/Азия':['Rhinospray','—'],'США':['—','—'],'ОАЭ':['Rhinospray','—']}, safety:'Не более 5-7 дней. Осторожно при гипертонии и глаукоме.' },
+        { name:'Ксилометазолин + Декспантенол (спрей)', inn_ru:'Ксилометазолин + Декспантенол', inn_en:'Xylometazoline + Dexpanthenol', analogs:{'Европа':['Otrivin Breathe Clean','Nasic'],'Турция':['Otrivin Plus','—'],'Таиланд/Азия':['Otrivin Plus','—'],'США':['—','—'],'ОАЭ':['Otrivin Plus','—']}, safety:'Не более 5-7 дней. Увлажняет слизистую, снижает риск сухости.' },
+        { name:'Изотонический раствор (физраствор)', inn_ru:'Натрия хлорид 0,9%', inn_en:'Sodium chloride 0.9%', analogs:{'Европа':['NaCl 0.9%','Physiodose'],'Турция':['NaCl 0.9%','—'],'Таиланд/Азия':['NaCl 0.9%','—'],'США':['Saline','NeilMed Sinus Rinse'],'ОАЭ':['NaCl 0.9%','—']}, safety:'Безопасен для промывания носа и ран. Не использовать для инъекций без стерильности.' },
+        { name:'Гипертонический раствор (спрей для носа)', inn_ru:'Натрия хлорид 3%', inn_en:'Sodium chloride 3%', analogs:{'Европа':['Sterimar Hypertonic','Physiomer Hypertonic'],'Турция':['Sterimar Hypertonic','—'],'Таиланд/Азия':['Sterimar Hypertonic','—'],'США':['NeilMed Hypertonic','Ocean Hypertonic'],'ОАЭ':['Sterimar Hypertonic','—']}, safety:'При заложенности носа. Не применять у детей до 2 лет без врача.' },
+        { name:'Мометазон (спрей для носа)', inn_ru:'Мометазон', inn_en:'Mometasone', analogs:{'Европа':['Nasonex','Mometasone'],'Турция':['Nasonex','—'],'Таиланд/Азия':['Nasonex','—'],'США':['Nasonex','Flonase (fluticasone)'],'ОАЭ':['Nasonex','—']}, safety:'Гормональный спрей. Применять по назначению врача при аллергическом рините.' },
+        { name:'Флутиказон (спрей для носа)', inn_ru:'Флутиказон', inn_en:'Fluticasone', analogs:{'Европа':['Flonase','Fluticasone'],'Турция':['Flonase','—'],'Таиланд/Азия':['Flonase','—'],'США':['Flonase','Flonase Sensimist'],'ОАЭ':['Flonase','—']}, safety:'Гормональный спрей. Не превышать дозу. Осторожно при инфекциях носа.' },
+        { name:'Кромоглициевая кислота (спрей для носа)', inn_ru:'Кромоглициевая кислота', inn_en:'Sodium cromoglicate', analogs:{'Европа':['Cromo-Rhin','—'],'Турция':['Cromo-Rhin','—'],'Таиланд/Азия':['Cromo-Rhin','—'],'США':['NasalCrom','—'],'ОАЭ':['Cromo-Rhin','—']}, safety:'Применять профилактически при аллергическом рините. Эффект не сразу.' },
+        { name:'Азеластин (спрей для носа)', inn_ru:'Азеластин', inn_en:'Azelastine', analogs:{'Европа':['Allergodil','Azelastine'],'Турция':['Allergodil','—'],'Таиланд/Азия':['Allergodil','—'],'США':['Astepro','Azelastine'],'ОАЭ':['Allergodil','—']}, safety:'Может вызывать сонливость. Осторожно при управлении автомобилем.' },
+        { name:'Олопатадин (капли глазные от аллергии)', inn_ru:'Олопатадин', inn_en:'Olopatadine', analogs:{'Европа':['Opatanol','Olopatadine'],'Турция':['Opatanol','—'],'Таиланд/Азия':['Opatanol','—'],'США':['Pataday','Patanol'],'ОАЭ':['Opatanol','—']}, safety:'Не носить контактные линзы во время применения. Не более 4 раз в день.' },
+        { name:'Кетотифен (капли глазные)', inn_ru:'Кетотифен', inn_en:'Ketotifen', analogs:{'Европа':['Zaditen','Ketotifen'],'Турция':['Zaditen','—'],'Таиланд/Азия':['Zaditen','—'],'США':['Alaway','Zaditor'],'ОАЭ':['Zaditen','—']}, safety:'Применять при аллергическом конъюнктивите. Может вызывать сонливость.' },
+        { name:'Дексаметазон (капли глазные)', inn_ru:'Дексаметазон', inn_en:'Dexamethasone', analogs:{'Европа':['Dexamethasone','Maxidex'],'Турция':['Dexamethasone','—'],'Таиланд/Азия':['Dexamethasone','—'],'США':['Maxidex','—'],'ОАЭ':['Dexamethasone','—']}, safety:'Гормональные капли. Только по назначению врача. Не применять при инфекции глаз.' },
+        { name:'Тобрамицин (капли глазные)', inn_ru:'Тобрамицин', inn_en:'Tobramycin', analogs:{'Европа':['Tobrex','Tobramycin'],'Турция':['Tobrex','—'],'Таиланд/Азия':['Tobrex','—'],'США':['Tobrex','Tobramycin'],'ОАЭ':['Tobrex','—']}, safety:'Антибактериальные капли. Применять по назначению врача.' },
+        { name:'Ципрофлоксацин (капли глазные)', inn_ru:'Ципрофлоксацин', inn_en:'Ciprofloxacin', analogs:{'Европа':['Ciloxan','Ciprofloxacin'],'Турция':['Ciloxan','—'],'Таиланд/Азия':['Ciloxan','—'],'США':['Ciloxan','Ciprofloxacin'],'ОАЭ':['Ciloxan','—']}, safety:'Антибактериальные капли. Не применять без назначения врача.' },
+        { name:'Левомицетин (капли глазные)', inn_ru:'Хлорамфеникол', inn_en:'Chloramphenicol', analogs:{'Европа':['Chloramphenicol','—'],'Турция':['Chloramphenicol','—'],'Таиланд/Азия':['Chloramphenicol','—'],'США':['—','—'],'ОАЭ':['Chloramphenicol','—']}, safety:'Применять при бактериальном конъюнктивите. Курс не более 5 дней.' },
+        { name:'Сульфацетамид (капли глазные)', inn_ru:'Сульфацетамид', inn_en:'Sulfacetamide', analogs:{'Европа':['Sulfacetamide','—'],'Турция':['Sulfacetamide','—'],'Таиланд/Азия':['Sulfacetamide','—'],'США':['Bleph-10','Sulfacetamide'],'ОАЭ':['Sulfacetamide','—']}, safety:'Антибактериальные капли. Осторожно при аллергии на сульфаниламиды.' },
+        { name:'Пиклоксидин (капли глазные)', inn_ru:'Пиклоксидин', inn_en:'Picloxydine', analogs:{'Европа':['Vitabact','—'],'Турция':['Vitabact','—'],'Таиланд/Азия':['Vitabact','—'],'США':['—','—'],'ОАЭ':['Vitabact','—']}, safety:'Антисептические капли. Применять при инфекциях глаз по назначению врача.' },
+        { name:'Гиалуроновая кислота (капли глазные)', inn_ru:'Гиалуроновая кислота', inn_en:'Hyaluronic acid', analogs:{'Европа':['Hylo-Comod','Artelac'],'Турция':['Hylo-Comod','—'],'Таиланд/Азия':['Hylo-Comod','—'],'США':['Systane','Blink'],'ОАЭ':['Hylo-Comod','—']}, safety:'Применять при сухости глаз. Можно использовать с контактными линзами.' },
+        { name:'Кармеллоза (капли глазные)', inn_ru:'Кармеллоза натрия', inn_en:'Carmellose sodium', analogs:{'Европа':['Celluvisc','Carmellose'],'Турция':['Celluvisc','—'],'Таиланд/Азия':['Celluvisc','—'],'США':['Refresh Celluvisc','Optive'],'ОАЭ':['Celluvisc','—']}, safety:'Применять при сухости глаз. Не использовать при инфекции.' },
+        { name:'Декспантенол (капли глазные)', inn_ru:'Декспантенол', inn_en:'Dexpanthenol', analogs:{'Европа':['Bepanthen Eye','—'],'Турция':['Bepanthen Eye','—'],'Таиланд/Азия':['Bepanthen Eye','—'],'США':['—','—'],'ОАЭ':['Bepanthen Eye','—']}, safety:'Для заживления роговицы. Не носить линзы во время применения.' },
+        { name:'Отофа (ушные капли)', inn_ru:'Рифамицин', inn_en:'Rifamycin', analogs:{'Европа':['Otofa','Rifamycin'],'Турция':['Otofa','—'],'Таиланд/Азия':['Otofa','—'],'США':['—','—'],'ОАЭ':['Otofa','—']}, safety:'Антибактериальные ушные капли. Применять по назначению врача.' },
+        { name:'Ципрофлоксацин (ушные капли)', inn_ru:'Ципрофлоксацин', inn_en:'Ciprofloxacin', analogs:{'Европа':['Ciproxin','Cetraxal'],'Турция':['Ciproxin','—'],'Таиланд/Азия':['Ciproxin','—'],'США':['Cetraxal','Ciprodex (комб.)'],'ОАЭ':['Ciproxin','—']}, safety:'Не применять при перфорации барабанной перепонки.' },
+        { name:'Отипакс (ушные капли)', inn_ru:'Феназон + Лидокаин', inn_en:'Phenazone + Lidocaine', analogs:{'Европа':['Otipax','—'],'Турция':['Otipax','—'],'Таиланд/Азия':['Otipax','—'],'США':['—','—'],'ОАЭ':['Otipax','—']}, safety:'Обезболивающие капли. Не применять при перфорации перепонки.' },
+        { name:'Гидрокортизон + Неомицин (ушные капли)', inn_ru:'Гидрокортизон + Неомицин + Полимиксин B', inn_en:'Hydrocortisone + Neomycin + Polymyxin B', analogs:{'Европа':['Polydexa','—'],'Турция':['Polydexa','—'],'Таиланд/Азия':['Polydexa','—'],'США':['Cortisporin','—'],'ОАЭ':['Polydexa','—']}, safety:'Не применять при перфорации перепонки. Осторожно при аллергии на антибиотики.' },
+        { name:'Холина салицилат (ушные капли)', inn_ru:'Холина салицилат', inn_en:'Choline salicylate', analogs:{'Европа':['Otinum','—'],'Турция':['Otinum','—'],'Таиланд/Азия':['Otinum','—'],'США':['—','—'],'ОАЭ':['Otinum','—']}, safety:'Обезболивающие капли. Не применять у детей до 2 лет.' },
+        { name:'Перекись водорода 3% (ушные капли)', inn_ru:'Водорода пероксид', inn_en:'Hydrogen peroxide', analogs:{'Европа':['Hydrogen peroxide 3%','—'],'Турция':['Hydrogen peroxide 3%','—'],'Таиланд/Азия':['Hydrogen peroxide 3%','—'],'США':['Hydrogen peroxide 3%','—'],'ОАЭ':['Hydrogen peroxide 3%','—']}, safety:'Для размягчения серных пробок. Не применять при перфорации перепонки.' },
+        { name:'Бензилбензоат (от чесотки)', inn_ru:'Бензилбензоат', inn_en:'Benzyl benzoate', analogs:{'Европа':['Benzyl benzoate','—'],'Турция':['Benzyl benzoate','—'],'Таиланд/Азия':['Benzyl benzoate','—'],'США':['—','—'],'ОАЭ':['Benzyl benzoate','—']}, safety:'Только для наружного применения. Не наносить на лицо. Возможен зуд.' },
+        { name:'Перметрин (от вшей/чесотки)', inn_ru:'Перметрин', inn_en:'Permethrin', analogs:{'Европа':['Nix','Permethrin'],'Турция':['Nix','—'],'Таиланд/Азия':['Nix','—'],'США':['Nix','Rid'],'ОАЭ':['Nix','—']}, safety:'Только для наружного применения. Не наносить на лицо и слизистые.' },
+        { name:'Диметикон (от вздутия)', inn_ru:'Симетикон', inn_en:'Simethicone', analogs:{'Европа':['Espumisan','Simethicone'],'Турция':['Espumisan','—'],'Таиланд/Азия':['Espumisan','—'],'США':['Gas-X','Mylicon'],'ОАЭ':['Espumisan','—']}, safety:'Применять при вздутии. Не заменяет лечение основного заболевания.' },
+        { name:'Активированный уголь + Симетикон', inn_ru:'Уголь активированный + Симетикон', inn_en:'Activated charcoal + Simethicone', analogs:{'Европа':['Kohle-Compretten Plus','—'],'Турция':['—','—'],'Таиланд/Азия':['—','—'],'США':['CharcoAid','—'],'ОАЭ':['—','—']}, safety:'Принимать отдельно от других лекарств. Может вызвать запор.' },
+        { name:'Магния гидроксид (слабительное)', inn_ru:'Магния гидроксид', inn_en:'Magnesium hydroxide', analogs:{'Европа':['Magnesia','—'],'Турция':['Magnesia','—'],'Таиланд/Азия':['Magnesia','—'],'США':['Milk of Magnesia','Phillips'],'ОАЭ':['Magnesia','—']}, safety:'Не применять при почечной недостаточности. Может вызвать диарею.' },
+        { name:'Макрогол (слабительное)', inn_ru:'Макрогол 3350', inn_en:'Macrogol 3350', analogs:{'Европа':['Forlax','Movicol'],'Турция':['Forlax','—'],'Таиланд/Азия':['Forlax','—'],'США':['Miralax','—'],'ОАЭ':['Forlax','—']}, safety:'Применять при запорах. Растворить в воде согласно инструкции.' },
+        { name:'Докузат натрия (размягчитель стула)', inn_ru:'Докузат натрия', inn_en:'Docusate sodium', analogs:{'Европа':['Docusate','—'],'Турция':['Docusate','—'],'Таиланд/Азия':['Docusate','—'],'США':['Colace','Dulcolax Stool Softener'],'ОАЭ':['Docusate','—']}, safety:'Применять при запорах. Не использовать при кишечной непроходимости.' },
+        { name:'Бисакодил (слабительное)', inn_ru:'Бисакодил', inn_en:'Bisacodyl', analogs:{'Европа':['Dulcolax','Bisacodyl'],'Турция':['Dulcolax','—'],'Таиланд/Азия':['Dulcolax','—'],'США':['Dulcolax','Correctol'],'ОАЭ':['Dulcolax','—']}, safety:'Не применять более 7 дней. Может вызывать спазмы.' },
+        { name:'Хлоргексидин (раствор для полости рта)', inn_ru:'Хлоргексидин', inn_en:'Chlorhexidine', analogs:{'Европа':['Corsodyl','Chlorhexidine'],'Турция':['Corsodyl','—'],'Таиланд/Азия':['Corsodyl','—'],'США':['Peridex','PerioGard'],'ОАЭ':['Corsodyl','—']}, safety:'Не глотать. Может окрашивать зубы при длительном применении.' },
+        { name:'Повидон-йод (раствор антисептик)', inn_ru:'Повидон-йод', inn_en:'Povidone-iodine', analogs:{'Европа':['Betadine','Povidone-iodine'],'Турция':['Betadine','—'],'Таиланд/Азия':['Betadine','—'],'США':['Betadine','—'],'ОАЭ':['Betadine','—']}, safety:'Только для наружного применения. Не применять при заболеваниях щитовидной железы.' },
+        { name:'Хлоргексидин (крем антисептик)', inn_ru:'Хлоргексидин', inn_en:'Chlorhexidine', analogs:{'Европа':['Hibiscrub','Chlorhexidine'],'Турция':['Hibiscrub','—'],'Таиланд/Азия':['Hibiscrub','—'],'США':['Hibiclens','Chlorhexidine'],'ОАЭ':['Hibiscrub','—']}, safety:'Только для наружного применения. Не попадать в глаза и уши.' },
+        { name:'Мирамистин (раствор для горла)', inn_ru:'Бензилдиметил-миристоиламино-пропиламмоний', inn_en:'Benzalkonium chloride (аналог)', analogs:{'Европа':['Myramistin','—'],'Турция':['Myramistin','—'],'Таиланд/Азия':['Myramistin','—'],'США':['Benzalkonium chloride','—'],'ОАЭ':['Myramistin','—']}, safety:'Не глотать. Не применять при аллергии на компоненты.' },
+        { name:'Октенидин (антисептик)', inn_ru:'Октенидин', inn_en:'Octenidine', analogs:{'Европа':['Octenisept','Octenidine'],'Турция':['Octenisept','—'],'Таиланд/Азия':['Octenisept','—'],'США':['—','—'],'ОАЭ':['Octenisept','—']}, safety:'Только для наружного применения. Не глотать.' },
+        { name:'Полигексанид (антисептик)', inn_ru:'Полигексанид', inn_en:'Polyhexanide', analogs:{'Европа':['Prontosan','Polyhexanide'],'Турция':['Prontosan','—'],'Таиланд/Азия':['Prontosan','—'],'США':['—','—'],'ОАЭ':['Prontosan','—']}, safety:'Только для наружного применения. Не применять в глаза.' },
+        { name:'Серебра нитрат (ляпис)', inn_ru:'Серебра нитрат', inn_en:'Silver nitrate', analogs:{'Европа':['Silver nitrate','—'],'Турция':['Silver nitrate','—'],'Таиланд/Азия':['Silver nitrate','—'],'США':['Silver nitrate','—'],'ОАЭ':['Silver nitrate','—']}, safety:'Только для наружного применения. Осторожно — окрашивает кожу.' },
+        { name:'Цинка оксид (крем от опрелостей)', inn_ru:'Цинка оксид', inn_en:'Zinc oxide', analogs:{'Европа':['Sudocrem','Zinc oxide'],'Турция':['Sudocrem','—'],'Таиланд/Азия':['Sudocrem','—'],'США':['Desitin','—'],'ОАЭ':['Sudocrem','—']}, safety:'Только для наружного применения. Не наносить на инфицированные раны.' },
+        { name:'Декспантенол + Цинка оксид (крем)', inn_ru:'Декспантенол + Цинка оксид', inn_en:'Dexpanthenol + Zinc oxide', analogs:{'Европа':['Bepanthen','—'],'Турция':['Bepanthen','—'],'Таиланд/Азия':['Bepanthen','—'],'США':['—','—'],'ОАЭ':['Bepanthen','—']}, safety:'Только для наружного применения. Применять при опрелостях.' },
+        { name:'Ланолин (крем для сосков/кожи)', inn_ru:'Ланолин', inn_en:'Lanolin', analogs:{'Европа':['Lansinoh','Lanolin'],'Турция':['Lansinoh','—'],'Таиланд/Азия':['Lansinoh','—'],'США':['Lansinoh','—'],'ОАЭ':['Lansinoh','—']}, safety:'Безопасен при кормлении. Не применять при аллергии на ланолин.' },
+        { name:'Масло какао (от растяжек)', inn_ru:'Масло какао', inn_en:'Cocoa butter', analogs:{'Европа':['Cocoa butter','—'],'Турция':['Cocoa butter','—'],'Таиланд/Азия':['Cocoa butter','—'],'США':['Palmer\'s','—'],'ОАЭ':['Cocoa butter','—']}, safety:'Только для наружного применения. Не заменяет лечение дерматита.' },
+        { name:'Алоэ вера (гель)', inn_ru:'Алоэ вера', inn_en:'Aloe vera', analogs:{'Европа':['Aloe vera gel','—'],'Турция':['Aloe vera gel','—'],'Таиланд/Азия':['Aloe vera gel','—'],'США':['Aloe vera gel','—'],'ОАЭ':['Aloe vera gel','—']}, safety:'Только для наружного применения. Возможна аллергия.' },
+        { name:'Гидрокортизон (крем для глаз)', inn_ru:'Гидрокортизон', inn_en:'Hydrocortisone', analogs:{'Европа':['Hydrocortisone eye','—'],'Турция':['Hydrocortisone eye','—'],'Таиланд/Азия':['Hydrocortisone eye','—'],'США':['—','—'],'ОАЭ':['Hydrocortisone eye','—']}, safety:'Гормональный крем. Только по назначению врача.' },
+        { name:'Фурацилин (раствор антисептик)', inn_ru:'Нитрофурал', inn_en:'Nitrofural', analogs:{'Европа':['Furacilin','—'],'Турция':['Furacilin','—'],'Таиланд/Азия':['Furacilin','—'],'США':['—','—'],'ОАЭ':['Furacilin','—']}, safety:'Только для наружного применения. Не применять при аллергии на нитрофураны.' },
+        { name:'Метиленовый синий (раствор)', inn_ru:'Метиленовый синий', inn_en:'Methylene blue', analogs:{'Европа':['Methylene blue','—'],'Турция':['Methylene blue','—'],'Таиланд/Азия':['Methylene blue','—'],'США':['Methylene blue','—'],'ОАЭ':['Methylene blue','—']}, safety:'Только для наружного применения. Окрашивает кожу.' },
+        { name:'Бриллиантовый зелёный (раствор)', inn_ru:'Бриллиантовый зелёный', inn_en:'Brilliant green', analogs:{'Европа':['Brilliant green','—'],'Турция':['Brilliant green','—'],'Таиланд/Азия':['Brilliant green','—'],'США':['—','—'],'ОАЭ':['Brilliant green','—']}, safety:'Только для наружного применения. Не применять на большие участки кожи.' },
+        { name:'Йод (раствор спиртовой)', inn_ru:'Йод', inn_en:'Iodine', analogs:{'Европа':['Iodine','—'],'Турция':['Iodine','—'],'Таиланд/Азия':['Iodine','—'],'США':['Iodine','—'],'ОАЭ':['Iodine','—']}, safety:'Только для наружного применения. Не применять при заболеваниях щитовидной железы.' },
+
+        // ---------- РАСШИРЕНИЕ 3 (+50) ----------
+        { name:'Интерферон альфа-2b (спрей назальный)', inn_ru:'Интерферон альфа-2b', inn_en:'Interferon alfa-2b', analogs:{'Европа':['Grippferon','—'],'Турция':['Grippferon','—'],'Таиланд/Азия':['Grippferon','—'],'США':['—','—'],'ОАЭ':['Grippferon','—']}, safety:'Противовирусное средство. Не заменяет вакцинацию. Осторожно при аллергии.' },
+        { name:'Оксолиновая мазь (назальная)', inn_ru:'Оксолин', inn_en:'Oxolinic acid', analogs:{'Европа':['Oxolinic ointment','—'],'Турция':['—','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['—','—']}, safety:'Только для наружного применения. Не применять при повреждении слизистой.' },
+        { name:'Тиоридазин (от насморка)', inn_ru:'Тиоридазин', inn_en:'Thioridazine', analogs:{'Европа':['—','—'],'Турция':['—','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['—','—']}, safety:'Не применять без назначения врача. Устаревший препарат.' },
+        { name:'Протаргол (капли в нос)', inn_ru:'Серебра протеинат', inn_en:'Silver protein', analogs:{'Европа':['Protargol','—'],'Турция':['Protargol','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['Protargol','—']}, safety:'Применять при насморке. Осторожно при аллергии на серебро.' },
+        { name:'Колларгол (капли в нос)', inn_ru:'Серебра коллоидное', inn_en:'Colloidal silver', analogs:{'Европа':['Collargol','—'],'Турция':['—','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['—','—']}, safety:'Применять при насморке. Не превышать дозу.' },
+        { name:'Масло туи (капли в нос)', inn_ru:'Масло туи', inn_en:'Thuja oil', analogs:{'Европа':['Thuja oil','—'],'Турция':['—','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['—','—']}, safety:'Применять при насморке. Осторожно при аллергии на эфирные масла.' },
+        { name:'Пиносол (капли в нос)', inn_ru:'Масло сосны + Масло мяты + Масло эвкалипта', inn_en:'Pine oil + Peppermint oil + Eucalyptus oil', analogs:{'Европа':['Pinovit','—'],'Турция':['Pinovit','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['Pinovit','—']}, safety:'Не применять у детей до 2 лет. Осторожно при аллергии.' },
+        { name:'Эвкалипт (капли в нос)', inn_ru:'Масло эвкалипта', inn_en:'Eucalyptus oil', analogs:{'Европа':['Eucalyptus oil','—'],'Турция':['Eucalyptus oil','—'],'Таиланд/Азия':['Eucalyptus oil','—'],'США':['Eucalyptus oil','—'],'ОАЭ':['Eucalyptus oil','—']}, safety:'Только для наружного применения. Не применять у детей до 2 лет.' },
+        { name:'Камфора (мазь от простуды)', inn_ru:'Камфора', inn_en:'Camphor', analogs:{'Европа':['Camphor ointment','—'],'Турция':['Camphor ointment','—'],'Таиланд/Азия':['Camphor ointment','—'],'США':['Vicks VapoRub','—'],'ОАЭ':['Camphor ointment','—']}, safety:'Только для наружного применения. Не наносить на лицо детям до 2 лет.' },
+        { name:'Ментол (мазь от простуды)', inn_ru:'Ментол', inn_en:'Menthol', analogs:{'Европа':['Menthol ointment','—'],'Турция':['Menthol ointment','—'],'Таиланд/Азия':['Menthol ointment','—'],'США':['Vicks VapoRub','—'],'ОАЭ':['Menthol ointment','—']}, safety:'Только для наружного применения. Не наносить на повреждённую кожу.' },
+        { name:'Тимьян (сироп от кашля)', inn_ru:'Экстракт тимьяна', inn_en:'Thyme extract', analogs:{'Европа':['Bronchipret','—'],'Турция':['Bronchipret','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['Bronchipret','—']}, safety:'Применять при кашле. Осторожно при аллергии на растения семейства яснотковых.' },
+        { name:'Плющ (сироп от кашля)', inn_ru:'Экстракт плюща', inn_en:'Ivy extract', analogs:{'Европа':['Prospan','Hedelix'],'Турция':['Prospan','—'],'Таиланд/Азия':['Prospan','—'],'США':['—','—'],'ОАЭ':['Prospan','—']}, safety:'Применять при сухом кашле. Осторожно при аллергии на плющ.' },
+        { name:'Подорожник (сироп от кашля)', inn_ru:'Экстракт подорожника', inn_en:'Plantain extract', analogs:{'Европа':['Plantago','—'],'Турция':['—','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['—','—']}, safety:'Применять при кашле. Осторожно при аллергии на подорожник.' },
+        { name:'Алтей (сироп от кашля)', inn_ru:'Экстракт алтея', inn_en:'Marshmallow root extract', analogs:{'Европа':['Althaea','—'],'Турция':['Althaea','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['Althaea','—']}, safety:'Применять при сухом кашле. Осторожно при диабете (содержит сахар).' },
+        { name:'Солодка (сироп от кашля)', inn_ru:'Экстракт солодки', inn_en:'Licorice extract', analogs:{'Европа':['Licorice syrup','—'],'Турция':['—','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['—','—']}, safety:'Не применять при гипертонии. Может повышать давление.' },
+        { name:'Термопсис (таблетки от кашля)', inn_ru:'Экстракт термопсиса', inn_en:'Thermopsis extract', analogs:{'Европа':['—','—'],'Турция':['—','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['—','—']}, safety:'Применять при кашле. Осторожно при аллергии.' },
+        { name:'Кодеин (от кашля, рецептурный)', inn_ru:'Кодеин', inn_en:'Codeine', analogs:{'Европа':['Codeine','—'],'Турция':['Codeine','—'],'Таиланд/Азия':['Codeine','—'],'США':['Codeine','—'],'ОАЭ':['Codeine','—']}, safety:'Рецептурный препарат. Вызывает зависимость. Не применять без врача.' },
+        { name:'Бутамират (сироп от кашля)', inn_ru:'Бутамират', inn_en:'Butamirate', analogs:{'Европа':['Sinecod','Butamirate'],'Турция':['Sinecod','—'],'Таиланд/Азия':['Sinecod','—'],'США':['—','—'],'ОАЭ':['Sinecod','—']}, safety:'Применять при сухом кашле. Не применять у детей до 2 лет.' },
+        { name:'Окселадин (сироп от кашля)', inn_ru:'Окселадин', inn_en:'Oxeladin', analogs:{'Европа':['Pectamol','—'],'Турция':['—','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['—','—']}, safety:'Применять при сухом кашле. Осторожно при аллергии.' },
+        { name:'Преноксдиазин (сироп от кашля)', inn_ru:'Преноксдиазин', inn_en:'Prenoxdiazine', analogs:{'Европа':['Libexin','—'],'Турция':['Libexin','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['Libexin','—']}, safety:'Применять при сухом кашле. Не разжёвывать таблетки.' },
+        { name:'Леводропропизин (сироп от кашля)', inn_ru:'Леводропропизин', inn_en:'Levodropropizine', analogs:{'Европа':['Levotuss','—'],'Турция':['Levotuss','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['Levotuss','—']}, safety:'Применять при сухом кашле. Осторожно при аллергии.' },
+        { name:'Кленбутерол (сироп от кашля)', inn_ru:'Кленбутерол', inn_en:'Clenbuterol', analogs:{'Европа':['Spiropent','—'],'Турция':['Spiropent','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['Spiropent','—']}, safety:'Применять при бронхоспазме. Осторожно при сердечных заболеваниях.' },
+        { name:'Сальбутамол (ингалятор)', inn_ru:'Сальбутамол', inn_en:'Salbutamol', analogs:{'Европа':['Ventolin','Salbutamol'],'Турция':['Ventolin','—'],'Таиланд/Азия':['Ventolin','—'],'США':['Ventolin','ProAir'],'ОАЭ':['Ventolin','—']}, safety:'Применять при приступе астмы. Осторожно при сердечных заболеваниях.' },
+        { name:'Будесонид (ингалятор)', inn_ru:'Будесонид', inn_en:'Budesonide', analogs:{'Европа':['Pulmicort','Budesonide'],'Турция':['Pulmicort','—'],'Таиланд/Азия':['Pulmicort','—'],'США':['Pulmicort','—'],'ОАЭ':['Pulmicort','—']}, safety:'Гормональный ингалятор. Применять по назначению врача. Полоскать рот после.' },
+        { name:'Беклометазон (ингалятор)', inn_ru:'Беклометазон', inn_en:'Beclometasone', analogs:{'Европа':['Beclomet','Beclometasone'],'Турция':['Beclomet','—'],'Таиланд/Азия':['Beclomet','—'],'США':['Qvar','—'],'ОАЭ':['Beclomet','—']}, safety:'Гормональный ингалятор. Применять по назначению врача.' },
+        { name:'Ацетилцистеин (шипучие таблетки)', inn_ru:'Ацетилцистеин', inn_en:'Acetylcysteine', analogs:{'Европа':['ACC','Fluimucil'],'Турция':['ACC','Fluimucil'],'Таиланд/Азия':['ACC','Fluimucil'],'США':['Mucomyst','NAC'],'ОАЭ':['ACC','Fluimucil']}, safety:'Не сочетать с противокашлевыми средствами. Осторожно при астме.' },
+        { name:'Карбоцистеин (сироп от кашля)', inn_ru:'Карбоцистеин', inn_en:'Carbocisteine', analogs:{'Европа':['Bronchocode','Carbocisteine'],'Турция':['Bronchocode','—'],'Таиланд/Азия':['Bronchocode','—'],'США':['—','—'],'ОАЭ':['Bronchocode','—']}, safety:'Применять при влажном кашле. Пить много воды.' },
+        { name:'Бромгексин + Гвайфенезин (сироп)', inn_ru:'Бромгексин + Гвайфенезин', inn_en:'Bromhexine + Guaifenesin', analogs:{'Европа':['Bisolvon','—'],'Турция':['Bisolvon','—'],'Таиланд/Азия':['Bisolvon','—'],'США':['—','—'],'ОАЭ':['Bisolvon','—']}, safety:'Применять при влажном кашле. Пить много воды.' },
+        { name:'Амброксол + Кленбутерол (сироп)', inn_ru:'Амброксол + Кленбутерол', inn_en:'Ambroxol + Clenbuterol', analogs:{'Европа':['Bronchopront','—'],'Турция':['Bronchopront','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['Bronchopront','—']}, safety:'Применять при бронхите. Осторожно при сердечных заболеваниях.' },
+        { name:'Гидроксид магния (антацид)', inn_ru:'Магния гидроксид', inn_en:'Magnesium hydroxide', analogs:{'Европа':['Magnesia','—'],'Турция':['Magnesia','—'],'Таиланд/Азия':['Magnesia','—'],'США':['Milk of Magnesia','—'],'ОАЭ':['Magnesia','—']}, safety:'Применять при изжоге. Не применять при почечной недостаточности.' },
+        { name:'Гидроксид алюминия (антацид)', inn_ru:'Алюминия гидроксид', inn_en:'Aluminium hydroxide', analogs:{'Европа':['Aluminium hydroxide','—'],'Турция':['Aluminium hydroxide','—'],'Таиланд/Азия':['Aluminium hydroxide','—'],'США':['AlternaGEL','—'],'ОАЭ':['Aluminium hydroxide','—']}, safety:'Применять при изжоге. Может вызывать запор.' },
+        { name:'Симетикон (капли от колик)', inn_ru:'Симетикон', inn_en:'Simethicone', analogs:{'Европа':['Espumisan','Simethicone'],'Турция':['Espumisan','—'],'Таиланд/Азия':['Espumisan','—'],'США':['Mylicon','Gas-X'],'ОАЭ':['Espumisan','—']}, safety:'Применять при коликах у детей. Не превышать дозу.' },
+        { name:'Панкреатин (капсулы)', inn_ru:'Панкреатин', inn_en:'Pancreatin', analogs:{'Европа':['Creon','Pankreatin'],'Турция':['Creon','—'],'Таиланд/Азия':['Creon','—'],'США':['Creon','Zenpep'],'ОАЭ':['Creon','—']}, safety:'Принимать во время еды. Не разжёвывать. Осторожно при панкреатите.' },
+        { name:'Панкреатин + Жёлчь (таблетки)', inn_ru:'Панкреатин + Жёлчные кислоты', inn_en:'Pancreatin + Bile acids', analogs:{'Европа':['Festal','—'],'Турция':['Festal','—'],'Таиланд/Азия':['Festal','—'],'США':['—','—'],'ОАЭ':['Festal','—']}, safety:'Осторожно при заболеваниях печени и кишечной непроходимости.' },
+        { name:'Домперидон (таблетки от тошноты)', inn_ru:'Домперидон', inn_en:'Domperidone', analogs:{'Европа':['Motilium','Domperidone'],'Турция':['Motilium','—'],'Таиланд/Азия':['Motilium','—'],'США':['—','—'],'ОАЭ':['Motilium','—']}, safety:'Осторожно при сердечно-сосудистых заболеваниях. Не превышать дозу.' },
+        { name:'Ондансетрон (от тошноты)', inn_ru:'Ондансетрон', inn_en:'Ondansetron', analogs:{'Европа':['Zofran','Ondansetron'],'Турция':['Zofran','—'],'Таиланд/Азия':['Zofran','—'],'США':['Zofran','—'],'ОАЭ':['Zofran','—']}, safety:'Рецептурный препарат. Применять по назначению врача.' },
+        { name:'Скополамин (таблетки от укачивания)', inn_ru:'Скополамин', inn_en:'Scopolamine', analogs:{'Европа':['Scopoderm','—'],'Турция':['Scopoderm','—'],'Таиланд/Азия':['—','—'],'США':['Transderm Scop','—'],'ОАЭ':['Scopoderm','—']}, safety:'Вызывает сонливость. Осторожно при глаукоме.' },
+        { name:'Прометазин (от укачивания)', inn_ru:'Прометазин', inn_en:'Promethazine', analogs:{'Европа':['Phenergan','Promethazine'],'Турция':['Phenergan','—'],'Таиланд/Азия':['Phenergan','—'],'США':['Phenergan','—'],'ОАЭ':['Phenergan','—']}, safety:'Вызывает выраженную сонливость. Не управлять автомобилем.' },
+        { name:'Циннаризин (от укачивания)', inn_ru:'Циннаризин', inn_en:'Cinnarizine', analogs:{'Европа':['Stugeron','Cinnarizine'],'Турция':['Stugeron','—'],'Таиланд/Азия':['Stugeron','—'],'США':['—','—'],'ОАЭ':['Stugeron','—']}, safety:'Вызывает сонливость. Осторожно при гипотонии.' },
+        { name:'Дифенгидрамин (от укачивания)', inn_ru:'Дифенгидрамин', inn_en:'Diphenhydramine', analogs:{'Европа':['Dramamine','Diphenhydramine'],'Турция':['Dramamine','—'],'Таиланд/Азия':['Dramamine','—'],'США':['Benadryl','Dramamine'],'ОАЭ':['Dramamine','—']}, safety:'Вызывает сонливость. Не управлять автомобилем.' },
+        { name:'Метоклопрамид (от тошноты)', inn_ru:'Метоклопрамид', inn_en:'Metoclopramide', analogs:{'Европа':['Cerucal','Metoclopramide'],'Турция':['Cerucal','—'],'Таиланд/Азия':['Cerucal','—'],'США':['Reglan','—'],'ОАЭ':['Cerucal','—']}, safety:'Не применять у детей. Осторожно при эпилепсии.' },
+        { name:'Декспантенол (спрей от ожогов)', inn_ru:'Декспантенол', inn_en:'Dexpanthenol', analogs:{'Европа':['Bepanthen','Panthenol'],'Турция':['Bepanthen','Panthenol'],'Таиланд/Азия':['Bepanthen','Panthenol'],'США':['Bepanthen','Panthenol'],'ОАЭ':['Bepanthen','Panthenol']}, safety:'Только для наружного применения. Не наносить на глубокие раны.' },
+        { name:'Сульфадиазин серебра (крем от ожогов)', inn_ru:'Сульфадиазин серебра', inn_en:'Silver sulfadiazine', analogs:{'Европа':['Flamazine','Silver sulfadiazine'],'Турция':['Flamazine','—'],'Таиланд/Азия':['Flamazine','—'],'США':['Silvadene','—'],'ОАЭ':['Flamazine','—']}, safety:'Только для наружного применения. Не применять при аллергии на сульфаниламиды.' },
+        { name:'Лидокаин (гель от ожогов)', inn_ru:'Лидокаин', inn_en:'Lidocaine', analogs:{'Европа':['Burn-jel','—'],'Турция':['Burn-jel','—'],'Таиланд/Азия':['Burn-jel','—'],'США':['Solarcaine','—'],'ОАЭ':['Burn-jel','—']}, safety:'Только для наружного применения. Не наносить на обширные участки кожи.' },
+        { name:'Бензокаин (спрей от ожогов)', inn_ru:'Бензокаин', inn_en:'Benzocaine', analogs:{'Европа':['—','—'],'Турция':['—','—'],'Таиланд/Азия':['—','—'],'США':['Solarcaine','—'],'ОАЭ':['—','—']}, safety:'Только для наружного применения. Не применять у детей до 2 лет.' },
+        { name:'Пантенол + Хлоргексидин (спрей)', inn_ru:'Декспантенол + Хлоргексидин', inn_en:'Dexpanthenol + Chlorhexidine', analogs:{'Европа':['Bepanthen Plus','—'],'Турция':['Bepanthen Plus','—'],'Таиланд/Азия':['Bepanthen Plus','—'],'США':['—','—'],'ОАЭ':['Bepanthen Plus','—']}, safety:'Только для наружного применения. Не наносить на глубокие раны.' },
+        { name:'Масло облепихи (от ожогов)', inn_ru:'Масло облепихи', inn_en:'Sea buckthorn oil', analogs:{'Европа':['Sea buckthorn oil','—'],'Турция':['—','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['—','—']}, safety:'Только для наружного применения. Может окрашивать кожу.' },
+        { name:'Алоэ вера (спрей от ожогов)', inn_ru:'Алоэ вера', inn_en:'Aloe vera', analogs:{'Европа':['Aloe vera spray','—'],'Турция':['Aloe vera spray','—'],'Таиланд/Азия':['Aloe vera spray','—'],'США':['Aloe vera spray','—'],'ОАЭ':['Aloe vera spray','—']}, safety:'Только для наружного применения. Возможна аллергия.' },
+
+        // ---------- РАСШИРЕНИЕ 4 (+50) ----------
+        { name:'Ибупрофен + Парацетамол (таблетки)', inn_ru:'Ибупрофен + Парацетамол', inn_en:'Ibuprofen + Paracetamol', analogs:{'Европа':['Nuromol','—'],'Турция':['Nuromol','—'],'Таиланд/Азия':['—','—'],'США':['Advil Dual Action','—'],'ОАЭ':['Nuromol','—']}, safety:'Не превышать суточную дозу. Осторожно при заболеваниях печени и язве.' },
+        { name:'Напроксен (таблетки)', inn_ru:'Напроксен', inn_en:'Naproxen', analogs:{'Европа':['Naprosyn','Naproxen'],'Турция':['Naprosyn','—'],'Таиланд/Азия':['Naprosyn','—'],'США':['Aleve','Naprosyn'],'ОАЭ':['Naprosyn','—']}, safety:'Принимать после еды. Не более 5 дней без врача. Осторожно при язве.' },
+        { name:'Диклофенак (гель)', inn_ru:'Диклофенак', inn_en:'Diclofenac', analogs:{'Европа':['Voltaren','Diclofenac'],'Турция':['Voltaren','—'],'Таиланд/Азия':['Voltaren','—'],'США':['Voltaren','—'],'ОАЭ':['Voltaren','—']}, safety:'Только для наружного применения. Не наносить на повреждённую кожу.' },
+        { name:'Кетопрофен (гель)', inn_ru:'Кетопрофен', inn_en:'Ketoprofen', analogs:{'Европа':['Fastum Gel','Ketoprofen'],'Турция':['Fastum Gel','—'],'Таиланд/Азия':['Fastum Gel','—'],'США':['—','—'],'ОАЭ':['Fastum Gel','—']}, safety:'Только для наружного применения. Не более 7 дней без врача.' },
+        { name:'Индометацин (гель)', inn_ru:'Индометацин', inn_en:'Indometacin', analogs:{'Европа':['Indocid','Indometacin'],'Турция':['Indocid','—'],'Таиланд/Азия':['Indocid','—'],'США':['Indocin','—'],'ОАЭ':['Indocid','—']}, safety:'Только для наружного применения. Осторожно при язве и аллергии на НПВС.' },
+        { name:'Пироксикам (гель)', inn_ru:'Пироксикам', inn_en:'Piroxicam', analogs:{'Европа':['Feldene','Piroxicam'],'Турция':['Feldene','—'],'Таиланд/Азия':['Feldene','—'],'США':['Feldene','—'],'ОАЭ':['Feldene','—']}, safety:'Только для наружного применения. Не более 7 дней без врача.' },
+        { name:'Мелоксикам (таблетки)', inn_ru:'Мелоксикам', inn_en:'Meloxicam', analogs:{'Европа':['Mobic','Meloxicam'],'Турция':['Mobic','—'],'Таиланд/Азия':['Mobic','—'],'США':['Mobic','—'],'ОАЭ':['Mobic','—']}, safety:'Рецептурный препарат. Принимать после еды. Осторожно при язве.' },
+        { name:'Целекоксиб (таблетки)', inn_ru:'Целекоксиб', inn_en:'Celecoxib', analogs:{'Европа':['Celebrex','Celecoxib'],'Турция':['Celebrex','—'],'Таиланд/Азия':['Celebrex','—'],'США':['Celebrex','—'],'ОАЭ':['Celebrex','—']}, safety:'Рецептурный препарат. Осторожно при сердечно-сосудистых заболеваниях.' },
+        { name:'Метамизол + Питофенон + Фенпивериний', inn_ru:'Метамизол + Питофенон + Фенпивериний', inn_en:'Metamizole + Pitofenone + Fenpiverinium', analogs:{'Европа':['Baralgin','—'],'Турция':['Baralgin','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['Baralgin','—']}, safety:'Осторожно при гипотонии. Не применять при инфаркте.' },
+        { name:'Гиосцин бутилбромид (от спазмов)', inn_ru:'Гиосцин бутилбромид', inn_en:'Hyoscine butylbromide', analogs:{'Европа':['Buscopan','—'],'Турция':['Buscopan','—'],'Таиланд/Азия':['Buscopan','—'],'США':['—','—'],'ОАЭ':['Buscopan','—']}, safety:'Осторожно при глаукоме и гипертрофии предстательной железы.' },
+        { name:'Мебеверин (от спазмов)', inn_ru:'Мебеверин', inn_en:'Mebeverine', analogs:{'Европа':['Duspatalin','Mebeverine'],'Турция':['Duspatalin','—'],'Таиланд/Азия':['Duspatalin','—'],'США':['—','—'],'ОАЭ':['Duspatalin','—']}, safety:'Применять при спазмах кишечника. Не разжёвывать капсулы.' },
+        { name:'Пины от укусов (бензилбензоат местно)', inn_ru:'Бензилбензоат', inn_en:'Benzyl benzoate', analogs:{'Европа':['Benzyl benzoate','—'],'Турция':['Benzyl benzoate','—'],'Таиланд/Азия':['Benzyl benzoate','—'],'США':['—','—'],'ОАЭ':['Benzyl benzoate','—']}, safety:'Только для наружного применения. Не наносить на лицо.' },
+        { name:'Диметинден (гель от укусов)', inn_ru:'Диметинден', inn_en:'Dimetindene', analogs:{'Европа':['Fenistil Gel','—'],'Турция':['Fenistil Gel','—'],'Таиланд/Азия':['Fenistil Gel','—'],'США':['—','—'],'ОАЭ':['Fenistil Gel','—']}, safety:'Только для наружного применения. Не наносить на повреждённую кожу.' },
+        { name:'Псило-бальзам (от укусов)', inn_ru:'Дифенгидрамин + Каламин', inn_en:'Diphenhydramine + Calamine', analogs:{'Европа':['Psilo-Balsam','—'],'Турция':['Psilo-Balsam','—'],'Таиланд/Азия':['—','—'],'США':['Caladryl','—'],'ОАЭ':['Psilo-Balsam','—']}, safety:'Только для наружного применения. Не наносить на открытые раны.' },
+        { name:'Гидрокортизон (гель от укусов)', inn_ru:'Гидрокортизон', inn_en:'Hydrocortisone', analogs:{'Европа':['Cortizone','Hydrocortisone'],'Турция':['Cortizone','—'],'Таиланд/Азия':['Cortizone','—'],'США':['Cortizone-10','—'],'ОАЭ':['Cortizone','—']}, safety:'Только для наружного применения. Курс не более 7 дней.' },
+        { name:'Цинка оксид + Диметикон (крем)', inn_ru:'Цинка оксид + Диметикон', inn_en:'Zinc oxide + Dimethicone', analogs:{'Европа':['Sudocrem','—'],'Турция':['Sudocrem','—'],'Таиланд/Азия':['Sudocrem','—'],'США':['Desitin','—'],'ОАЭ':['Sudocrem','—']}, safety:'Только для наружного применения. Не наносить на инфицированные раны.' },
+        { name:'Масло гвоздики (зубная боль)', inn_ru:'Масло гвоздики', inn_en:'Clove oil', analogs:{'Европа':['Clove oil','—'],'Турция':['Clove oil','—'],'Таиланд/Азия':['Clove oil','—'],'США':['Clove oil','—'],'ОАЭ':['Clove oil','—']}, safety:'Только для наружного применения. Не глотать. Разбавлять перед нанесением.' },
+        { name:'Бензокаин (гель для дёсен)', inn_ru:'Бензокаин', inn_en:'Benzocaine', analogs:{'Европа':['Orajel','—'],'Турция':['Orajel','—'],'Таиланд/Азия':['Orajel','—'],'США':['Orajel','Anbesol'],'ОАЭ':['Orajel','—']}, safety:'Не применять у детей до 2 лет. Осторожно при аллергии на анестетики.' },
+        { name:'Холина салицилат (гель для дёсен)', inn_ru:'Холина салицилат', inn_en:'Choline salicylate', analogs:{'Европа':['Dentinox','—'],'Турция':['Dentinox','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['Dentinox','—']}, safety:'Не применять у детей до 2 лет. Осторожно при аллергии на салицилаты.' },
+        { name:'Лидокаин (гель для дёсен)', inn_ru:'Лидокаин', inn_en:'Lidocaine', analogs:{'Европа':['Dentocaine','—'],'Турция':['Dentocaine','—'],'Таиланд/Азия':['—','—'],'США':['Orajel','—'],'ОАЭ':['Dentocaine','—']}, safety:'Не применять у детей до 2 лет. Осторожно при аллергии на анестетики.' },
+        { name:'Хлоргексидин (гель для дёсен)', inn_ru:'Хлоргексидин', inn_en:'Chlorhexidine', analogs:{'Европа':['Corsodyl Gel','Chlorhexidine'],'Турция':['Corsodyl Gel','—'],'Таиланд/Азия':['Corsodyl Gel','—'],'США':['Peridex','—'],'ОАЭ':['Corsodyl Gel','—']}, safety:'Не глотать. Может окрашивать зубы при длительном применении.' },
+        { name:'Метронидазол (гель для дёсен)', inn_ru:'Метронидазол', inn_en:'Metronidazole', analogs:{'Европа':['Metrogel','Metronidazole'],'Турция':['Metrogel','—'],'Таиланд/Азия':['Metrogel','—'],'США':['MetroGel','—'],'ОАЭ':['Metrogel','—']}, safety:'Не глотать. Не применять при аллергии на метронидазол.' },
+        { name:'Тетрациклин (мазь для глаз)', inn_ru:'Тетрациклин', inn_en:'Tetracycline', analogs:{'Европа':['Tetracycline eye ointment','—'],'Турция':['Tetracycline eye ointment','—'],'Таиланд/Азия':['Tetracycline eye ointment','—'],'США':['—','—'],'ОАЭ':['Tetracycline eye ointment','—']}, safety:'Антибактериальная мазь. Применять по назначению врача.' },
+        { name:'Эритромицин (мазь для глаз)', inn_ru:'Эритромицин', inn_en:'Erythromycin', analogs:{'Европа':['Erythromycin eye ointment','—'],'Турция':['Erythromycin eye ointment','—'],'Таиланд/Азия':['Erythromycin eye ointment','—'],'США':['Erythromycin ophthalmic','—'],'ОАЭ':['Erythromycin eye ointment','—']}, safety:'Антибактериальная мазь. Применять по назначению врача.' },
+        { name:'Азитромицин (капли глазные)', inn_ru:'Азитромицин', inn_en:'Azithromycin', analogs:{'Европа':['Azyter','—'],'Турция':['Azyter','—'],'Таиланд/Азия':['Azyter','—'],'США':['AzaSite','—'],'ОАЭ':['Azyter','—']}, safety:'Антибактериальные капли. Применять по назначению врача.' },
+        { name:'Моксифлоксацин (капли глазные)', inn_ru:'Моксифлоксацин', inn_en:'Moxifloxacin', analogs:{'Европа':['Vigamox','Moxifloxacin'],'Турция':['Vigamox','—'],'Таиланд/Азия':['Vigamox','—'],'США':['Vigamox','—'],'ОАЭ':['Vigamox','—']}, safety:'Антибактериальные капли. Применять по назначению врача.' },
+        { name:'Офлоксацин (капли глазные)', inn_ru:'Офлоксацин', inn_en:'Ofloxacin', analogs:{'Европа':['Ocuflox','Ofloxacin'],'Турция':['Ocuflox','—'],'Таиланд/Азия':['Ocuflox','—'],'США':['Ocuflox','—'],'ОАЭ':['Ocuflox','—']}, safety:'Антибактериальные капли. Применять по назначению врача.' },
+        { name:'Левофлоксацин (капли глазные)', inn_ru:'Левофлоксацин', inn_en:'Levofloxacin', analogs:{'Европа':['Oftaquix','Levofloxacin'],'Турция':['Oftaquix','—'],'Таиланд/Азия':['Oftaquix','—'],'США':['Quixin','—'],'ОАЭ':['Oftaquix','—']}, safety:'Антибактериальные капли. Применять по назначению врача.' },
+        { name:'Неомицин + Полимиксин B (капли глазные)', inn_ru:'Неомицин + Полимиксин B', inn_en:'Neomycin + Polymyxin B', analogs:{'Европа':['Neosporin eye drops','—'],'Турция':['Neosporin eye drops','—'],'Таиланд/Азия':['—','—'],'США':['Neosporin','—'],'ОАЭ':['Neosporin eye drops','—']}, safety:'Антибактериальные капли. Осторожно при аллергии на аминогликозиды.' },
+        { name:'Гидрокортизон + Неомицин (капли глазные)', inn_ru:'Гидрокортизон + Неомицин', inn_en:'Hydrocortisone + Neomycin', analogs:{'Европа':['—','—'],'Турция':['—','—'],'Таиланд/Азия':['—','—'],'США':['Cortisporin Ophthalmic','—'],'ОАЭ':['—','—']}, safety:'Гормональные капли с антибиотиком. Применять по назначению врача.' },
+        { name:'Дексаметазон + Тобрамицин (капли глазные)', inn_ru:'Дексаметазон + Тобрамицин', inn_en:'Dexamethasone + Tobramycin', analogs:{'Европа':['Tobradex','—'],'Турция':['Tobradex','—'],'Таиланд/Азия':['Tobradex','—'],'США':['Tobradex','—'],'ОАЭ':['Tobradex','—']}, safety:'Гормональные капли с антибиотиком. Применять по назначению врача.' },
+        { name:'Кромоглициевая кислота (капли глазные)', inn_ru:'Кромоглициевая кислота', inn_en:'Sodium cromoglicate', analogs:{'Европа':['Opticrom','—'],'Турция':['Opticrom','—'],'Таиланд/Азия':['Opticrom','—'],'США':['Crolom','—'],'ОАЭ':['Opticrom','—']}, safety:'Применять при аллергическом конъюнктивите. Не носить линзы.' },
+        { name:'Лодоксамид (капли глазные)', inn_ru:'Лодоксамид', inn_en:'Lodoxamide', analogs:{'Европа':['Alomide','Lodoxamide'],'Турция':['Alomide','—'],'Таиланд/Азия':['Alomide','—'],'США':['Alomide','—'],'ОАЭ':['Alomide','—']}, safety:'Применять при аллергическом конъюнктивите. Не носить линзы.' },
+        { name:'Недокромил (капли глазные)', inn_ru:'Недокромил', inn_en:'Nedocromil', analogs:{'Европа':['Tilavist','—'],'Турция':['Tilavist','—'],'Таиланд/Азия':['—','—'],'США':['Alocril','—'],'ОАЭ':['Tilavist','—']}, safety:'Применять при аллергическом конъюнктивите. Не носить линзы.' },
+        { name:'Эпинастин (капли глазные)', inn_ru:'Эпинастин', inn_en:'Epinastine', analogs:{'Европа':['Relestat','Epinastine'],'Турция':['Relestat','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['Relestat','—']}, safety:'Применять при аллергическом конъюнктивите. Не носить линзы.' },
+        { name:'Бепантен (капли глазные)', inn_ru:'Декспантенол', inn_en:'Dexpanthenol', analogs:{'Европа':['Bepanthen Eye','—'],'Турция':['Bepanthen Eye','—'],'Таиланд/Азия':['Bepanthen Eye','—'],'США':['—','—'],'ОАЭ':['Bepanthen Eye','—']}, safety:'Для заживления роговицы. Не носить линзы во время применения.' },
+        { name:'Таурин (капли глазные)', inn_ru:'Таурин', inn_en:'Taurine', analogs:{'Европа':['Taufon','—'],'Турция':['Taufon','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['Taufon','—']}, safety:'Применять при дистрофии роговицы. По назначению врача.' },
+        { name:'Эмоксипин (капли глазные)', inn_ru:'Эмоксипин', inn_en:'Emoxypine', analogs:{'Европа':['Emoxypine','—'],'Турция':['—','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['—','—']}, safety:'По назначению врача. Не применять при инфекции глаз.' },
+        { name:'Пиреноксин (капли глазные)', inn_ru:'Пиреноксин', inn_en:'Pirenoxine', analogs:{'Европа':['Catalin','—'],'Турция':['Catalin','—'],'Таиланд/Азия':['Catalin','—'],'США':['—','—'],'ОАЭ':['Catalin','—']}, safety:'Применять при катаракте. По назначению врача.' },
+        { name:'Ушные капли с декспантенолом', inn_ru:'Декспантенол', inn_en:'Dexpanthenol', analogs:{'Европа':['Bepanthen Ear','—'],'Турция':['Bepanthen Ear','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['Bepanthen Ear','—']}, safety:'Не применять при перфорации барабанной перепонки.' },
+        { name:'Ушные капли с гидрокортизоном', inn_ru:'Гидрокортизон', inn_en:'Hydrocortisone', analogs:{'Европа':['Hydrocortisone ear drops','—'],'Турция':['Hydrocortisone ear drops','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['Hydrocortisone ear drops','—']}, safety:'Не применять при перфорации перепонки. По назначению врача.' },
+        { name:'Ушные капли с бензокаином', inn_ru:'Бензокаин', inn_en:'Benzocaine', analogs:{'Европа':['Otipax (комб.)','—'],'Турция':['Otipax (комб.)','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['Otipax (комб.)','—']}, safety:'Обезболивающие капли. Не применять при перфорации перепонки.' },
+        { name:'Ушные капли с холина салицилатом', inn_ru:'Холина салицилат', inn_en:'Choline salicylate', analogs:{'Европа':['Otinum','—'],'Турция':['Otinum','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['Otinum','—']}, safety:'Обезболивающие капли. Не применять у детей до 2 лет.' },
+        { name:'Ушные капли с рифамицином', inn_ru:'Рифамицин', inn_en:'Rifamycin', analogs:{'Европа':['Otofa','Rifamycin'],'Турция':['Otofa','—'],'Таиланд/Азия':['Otofa','—'],'США':['—','—'],'ОАЭ':['Otofa','—']}, safety:'Антибактериальные капли. Применять по назначению врача.' },
+        { name:'Ушные капли с ципрофлоксацином', inn_ru:'Ципрофлоксацин', inn_en:'Ciprofloxacin', analogs:{'Европа':['Cetraxal','Ciprofloxacin'],'Турция':['Cetraxal','—'],'Таиланд/Азия':['Cetraxal','—'],'США':['Cetraxal','—'],'ОАЭ':['Cetraxal','—']}, safety:'Антибактериальные капли. Не применять при перфорации перепонки.' },
+        { name:'Ушные капли с офлоксацином', inn_ru:'Офлоксацин', inn_en:'Ofloxacin', analogs:{'Европа':['Floxin Otic','—'],'Турция':['Floxin Otic','—'],'Таиланд/Азия':['—','—'],'США':['Floxin Otic','—'],'ОАЭ':['Floxin Otic','—']}, safety:'Антибактериальные капли. Применять по назначению врача.' },
+        { name:'Ушные капли с неомицином', inn_ru:'Неомицин + Полимиксин B', inn_en:'Neomycin + Polymyxin B', analogs:{'Европа':['—','—'],'Турция':['—','—'],'Таиланд/Азия':['—','—'],'США':['Cortisporin Otic','—'],'ОАЭ':['—','—']}, safety:'Не применять при перфорации перепонки. Осторожно при аллергии.' },
+        { name:'Ушные капли с уксусной кислотой', inn_ru:'Уксусная кислота', inn_en:'Acetic acid', analogs:{'Европа':['Vosol','—'],'Турция':['Vosol','—'],'Таиланд/Азия':['—','—'],'США':['Vosol','—'],'ОАЭ':['Vosol','—']}, safety:'Применять при наружном отите. Не применять при перфорации перепонки.' },
+        { name:'Сорбент на основе кремния', inn_ru:'Кремния диоксид', inn_en:'Silicon dioxide', analogs:{'Европа':['Silicol','—'],'Турция':['Silicol','—'],'Таиланд/Азия':['—','—'],'США':['—','—'],'ОАЭ':['Silicol','—']}, safety:'Принимать отдельно от других лекарств. Обильное питьё.' }
       ];
 
-      // ----- Утилита: нечёткий поиск (расстояние Левенштейна) -----
+      // ===== Утилиты =====
       function levenshtein(a, b) {
         const m = a.length, n = b.length;
         const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
@@ -1500,14 +479,11 @@
         for (let j = 0; j <= n; j++) dp[0][j] = j;
         for (let i = 1; i <= m; i++) {
           for (let j = 1; j <= n; j++) {
-            dp[i][j] = a[i - 1] === b[j - 1]
-              ? dp[i - 1][j - 1]
-              : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+            dp[i][j] = a[i-1] === b[j-1] ? dp[i-1][j-1] : 1 + Math.min(dp[i-1][j], dp[i][j-1], dp[i-1][j-1]);
           }
         }
         return dp[m][n];
       }
-
       function fuzzyMatch(query, target) {
         if (!query || !target) return false;
         const q = query.toLowerCase().trim();
@@ -1518,7 +494,7 @@
         return levenshtein(q, t) <= threshold;
       }
 
-      // ----- DOM элементы -----
+      // ===== DOM =====
       const searchInput = document.getElementById('searchInput');
       const searchResults = document.getElementById('searchResults');
       const tabContents = document.querySelectorAll('.tab-content');
@@ -1528,381 +504,202 @@
       const pharmacistPhrase = document.getElementById('pharmacistPhrase');
       const closePharmacistBtn = document.getElementById('closePharmacist');
 
-      // ----- localStorage ключи -----
       const FAV_KEY = 'aptechka_favorites';
-
-      // ----- Избранное (безопасно) -----
       let favorites = [];
       try {
         const stored = safeGetItem(FAV_KEY);
         if (stored) favorites = JSON.parse(stored);
         if (!Array.isArray(favorites)) favorites = [];
-      } catch (e) {
-        favorites = [];
-      }
+      } catch(e) { favorites = []; }
 
-      function saveFavorites() {
-        try {
-          safeSetItem(FAV_KEY, JSON.stringify(favorites));
-        } catch (e) {
-          console.warn('Не удалось сохранить избранное:', e);
-        }
-      }
-
-      function isFavorite(drugName) {
-        return favorites.some(f => f.name === drugName);
-      }
-
+      function saveFavorites() { try { safeSetItem(FAV_KEY, JSON.stringify(favorites)); } catch(e) {} }
+      function isFavorite(drugName) { return favorites.some(f => f.name === drugName); }
       function toggleFavorite(drug) {
         const idx = favorites.findIndex(f => f.name === drug.name);
-        if (idx >= 0) {
-          favorites.splice(idx, 1);
-        } else {
-          favorites.push({ name: drug.name, inn_ru: drug.inn_ru, inn_en: drug.inn_en, analogs: drug.analogs, safety: drug.safety });
-        }
+        if (idx >= 0) favorites.splice(idx, 1);
+        else favorites.push({ name: drug.name, inn_ru: drug.inn_ru, inn_en: drug.inn_en, analogs: drug.analogs, safety: drug.safety });
         saveFavorites();
-        if (searchInput.value.trim()) {
-          renderSearchResults(searchInput.value);
-        }
+        if (searchInput.value.trim()) renderSearchResults(searchInput.value);
         renderFavorites();
         if (tg) tg.HapticFeedback?.impactOccurred('light');
       }
 
-      // ----- Поиск и отрисовка -----
       function renderSearchResults(query) {
         const q = query.trim();
         if (!q) {
           searchResults.innerHTML = '<p class="search-hint">Введите название препарата, например «Парацетамол» или «Ибупрофен»</p>';
           return;
         }
-        const matched = DRUGS.filter(d => {
-          return fuzzyMatch(q, d.name) ||
-                 fuzzyMatch(q, d.inn_ru) ||
-                 fuzzyMatch(q, d.inn_en) ||
-                 Object.values(d.analogs).some(arr => arr.some(a => fuzzyMatch(q, a)));
-        });
-
+        const matched = DRUGS.filter(d => fuzzyMatch(q, d.name) || fuzzyMatch(q, d.inn_ru) || fuzzyMatch(q, d.inn_en) || Object.values(d.analogs).some(arr => arr.some(a => fuzzyMatch(q, a))));
         if (matched.length === 0) {
           searchResults.innerHTML = '<p class="search-hint">😕 Ничего не найдено. Попробуйте другое название или действующее вещество.</p>';
           return;
         }
-
         searchResults.innerHTML = '';
-        matched.forEach(drug => {
-          const card = createDrugCard(drug);
-          searchResults.appendChild(card);
-        });
+        matched.forEach(drug => searchResults.appendChild(createDrugCard(drug)));
       }
 
       function createDrugCard(drug) {
         const card = document.createElement('div');
         card.className = 'drug-card';
         const favActive = isFavorite(drug.name);
-
         card.innerHTML = `
           <div class="drug-name">${drug.name}</div>
-          <div class="inn">
-            <span class="badge">${drug.inn_ru}</span>
-            <span class="badge">${drug.inn_en}</span>
-          </div>
-
+          <div class="inn"><span class="badge">${drug.inn_ru}</span><span class="badge">${drug.inn_en}</span></div>
           <div class="section-label">Аналоги в разных странах</div>
-          <div class="analog-list">
-            ${Object.entries(drug.analogs).map(([region, names]) =>
-              names.map(n => `<span class="analog-tag" title="${region}">${n}</span>`).join('')
-            ).join('')}
-          </div>
-
+          <div class="analog-list">${Object.entries(drug.analogs).map(([region, names]) => names.map(n => `<span class="analog-tag" title="${region}">${n}</span>`).join('')).join('')}</div>
           <div class="safety-note">⚠️ ${drug.safety}</div>
-
           <div class="card-actions">
             <button class="btn-pharmacist" data-inn="${drug.inn_en}">🗣 Показать фармацевту</button>
             <button class="btn-fav ${favActive ? 'active' : ''}" data-name="${drug.name}">${favActive ? '❤️' : '🤍'}</button>
-          </div>
-        `;
-
-        card.querySelector('.btn-pharmacist').addEventListener('click', function() {
-          const inn = this.dataset.inn;
-          showPharmacistPhrase(inn);
-        });
-
-        card.querySelector('.btn-fav').addEventListener('click', function() {
-          toggleFavorite(drug);
-        });
-
+          </div>`;
+        card.querySelector('.btn-pharmacist').addEventListener('click', function() { showPharmacistPhrase(this.dataset.inn); });
+        card.querySelector('.btn-fav').addEventListener('click', function() { toggleFavorite(drug); });
         return card;
       }
 
-      // ----- Полноэкранный показ фармацевту -----
       function showPharmacistPhrase(innEn) {
-        const phrase = `Hello! I am looking for an over-the-counter medication with the active ingredient: <span class="highlight">${innEn}</span>. Could you please help me find a local equivalent?`;
-        pharmacistPhrase.innerHTML = phrase;
+        pharmacistPhrase.innerHTML = `Hello! I am looking for an over-the-counter medication with the active ingredient: <span class="highlight">${innEn}</span>. Could you please help me find a local equivalent?`;
         pharmacistOverlay.classList.add('show');
         if (tg) tg.HapticFeedback?.impactOccurred('medium');
       }
+      closePharmacistBtn.addEventListener('click', function() { pharmacistOverlay.classList.remove('show'); });
 
-      closePharmacistBtn.addEventListener('click', function() {
-        pharmacistOverlay.classList.remove('show');
-      });
-
-      // ----- Живой поиск -----
       let searchTimeout;
       searchInput.addEventListener('input', function() {
         clearTimeout(searchTimeout);
-        searchTimeout = setTimeout(() => {
-          renderSearchResults(this.value);
-        }, 150);
+        searchTimeout = setTimeout(() => renderSearchResults(this.value), 150);
       });
 
-      // ----- Избранное: отрисовка -----
       function renderFavorites() {
         if (favorites.length === 0) {
-          favoritesList.innerHTML = `
-            <div class="empty-state">
-              <div class="icon">💊</div>
-              <p>У вас пока нет сохранённых препаратов.<br>Найдите лекарство во вкладке «Поиск» и нажмите 🤍, чтобы добавить в аптечку.</p>
-            </div>
-          `;
+          favoritesList.innerHTML = `<div class="empty-state"><div class="icon">💊</div><p>У вас пока нет сохранённых препаратов.<br>Найдите лекарство во вкладке «Поиск» и нажмите 🤍, чтобы добавить в аптечку.</p></div>`;
           return;
         }
-
         favoritesList.innerHTML = '';
         favorites.forEach(fav => {
           const drug = DRUGS.find(d => d.name === fav.name);
-          if (!drug) return;
-          const card = createDrugCard(drug);
-          favoritesList.appendChild(card);
+          if (drug) favoritesList.appendChild(createDrugCard(drug));
         });
       }
 
-      // ----- Вкладки -----
       const TAB_PHARMACIES = 'tab-pharmacies';
-
       function switchTab(tabId) {
         tabContents.forEach(tc => tc.classList.remove('active'));
         document.getElementById(tabId).classList.add('active');
-        navBtns.forEach(btn => {
-          btn.classList.toggle('active', btn.dataset.tab === tabId);
-        });
-
-        if (tabId === TAB_PHARMACIES) {
-          ensureMapInitialized();
-        }
-
+        navBtns.forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tabId));
+        if (tabId === TAB_PHARMACIES) ensureMapInitialized();
         if (tg) tg.HapticFeedback?.impactOccurred('light');
       }
+      navBtns.forEach(btn => btn.addEventListener('click', function() { switchTab(this.dataset.tab); }));
 
-      navBtns.forEach(btn => {
-        btn.addEventListener('click', function() {
-          switchTab(this.dataset.tab);
-        });
-      });
-
-      // ----- Карта и аптеки -----
+      // ===== Карта =====
       let map = null;
       let mapMarkers = [];
-      const mapContainer = document.getElementById('map-container');
       const findBtn = document.getElementById('findPharmaciesBtn');
       const pharmacyStatus = document.getElementById('pharmacyStatus');
       const pharmacyList = document.getElementById('pharmacyList');
-
       const addressInput = document.getElementById('addressInput');
       const findByAddressBtn = document.getElementById('findByAddressBtn');
-
       const DEFAULT_CENTER = [55.751244, 37.618423];
       const DEFAULT_ZOOM = 4;
 
-      // Инициализация карты "по требованию"
       function ensureMapInitialized() {
-        if (map) {
-          setTimeout(() => map.invalidateSize(), 50);
-          return;
-        }
+        if (map) { setTimeout(() => map.invalidateSize(), 50); return; }
         try {
-          map = L.map('map-container', {
-            zoomControl: true,
-            attributionControl: true
-          }).setView(DEFAULT_CENTER, DEFAULT_ZOOM);
-
-          // ==== ИЗМЕНЕНИЕ 1: CartoDB Positron вместо OSM ====
+          map = L.map('map-container', { zoomControl: true, attributionControl: true }).setView(DEFAULT_CENTER, DEFAULT_ZOOM);
           L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-            attribution: '© OpenStreetMap contributors, © CARTO',
-            subdomains: 'abcd',
-            maxZoom: 19
+            attribution: '© OpenStreetMap contributors, © CARTO', subdomains: 'abcd', maxZoom: 19
           }).addTo(map);
-
           setTimeout(() => map.invalidateSize(), 100);
-        } catch (e) {
-          console.warn('Не удалось инициализировать карту:', e);
-        }
+        } catch(e) { console.warn('Не удалось инициализировать карту:', e); }
       }
-
       function setMapView(lat, lng, zoom) {
         if (!map) ensureMapInitialized();
-        if (map) {
-          map.setView([lat, lng], zoom || 15);
-          setTimeout(() => map.invalidateSize(), 50);
-        }
+        if (map) { map.setView([lat, lng], zoom || 15); setTimeout(() => map.invalidateSize(), 50); }
       }
-
-      function clearMarkers() {
-        if (!map) return;
-        mapMarkers.forEach(m => map.removeLayer(m));
-        mapMarkers = [];
-      }
-
+      function clearMarkers() { if (!map) return; mapMarkers.forEach(m => map.removeLayer(m)); mapMarkers = []; }
       function addMarker(lat, lng, name, distance) {
         if (!map) return;
         const marker = L.marker([lat, lng]).addTo(map);
         marker.bindPopup(`<b>${name}</b><br>${distance} м`);
         mapMarkers.push(marker);
       }
-
       function haversine(lat1, lon1, lat2, lon2) {
         const R = 6371000;
         const dLat = (lat2 - lat1) * Math.PI / 180;
         const dLon = (lon2 - lon1) * Math.PI / 180;
-        const a = Math.sin(dLat / 2) ** 2 +
-                  Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-                  Math.sin(dLon / 2) ** 2;
-        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
       }
 
-      // ==== ИЗМЕНЕНИЕ 2: Overpass с резервным сервером и таймаутом ====
       async function fetchOverpass(query) {
-        // Основной и резервный серверы
-        const servers = [
-          'https://overpass-api.de/api/interpreter',
-          'https://overpass.kumi.systems/api/interpreter'
-        ];
-
-        // Общий таймаут на каждый сервер — 10 секунд
+        const servers = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
         const PER_SERVER_TIMEOUT_MS = 10000;
-
         let lastError = null;
-
         for (let i = 0; i < servers.length; i++) {
           const base = servers[i];
           const url = base + '?data=' + encodeURIComponent(query);
-
-          // AbortController для ограничения времени запроса
           const controller = new AbortController();
           const timeoutId = setTimeout(() => controller.abort(), PER_SERVER_TIMEOUT_MS);
-
           try {
             const response = await fetch(url, { signal: controller.signal });
             clearTimeout(timeoutId);
-
-            if (!response.ok) {
-              throw new Error(`HTTP ${response.status} от ${base}`);
-            }
+            if (!response.ok) throw new Error(`HTTP ${response.status} от ${base}`);
             return await response.json();
-          } catch (err) {
+          } catch(err) {
             clearTimeout(timeoutId);
             lastError = err;
-
-            // Если пользователь не прерывал — пробуем следующий сервер
-            const isAbort = err.name === 'AbortError';
-            console.warn(
-              `Overpass сервер ${i + 1}/${servers.length} (${base}) не ответил${isAbort ? ' за 10 с' : ''}:`,
-              err.message || err
-            );
-            // Продолжаем цикл — пробуем следующий сервер
+            console.warn(`Overpass сервер ${i+1}/${servers.length} (${base}) не ответил:`, err.message || err);
           }
         }
-
-        // Все серверы не ответили
         throw lastError || new Error('Все серверы Overpass недоступны');
       }
 
-      // ----- Общая функция поиска аптек по координатам -----
       async function searchPharmaciesAt(lat, lng, label) {
         ensureMapInitialized();
         setMapView(lat, lng, 15);
         clearMarkers();
         pharmacyList.innerHTML = '';
         pharmacyStatus.textContent = `Ищем аптеки в радиусе 2 км от «${label}»...`;
-
         try {
           const radius = 2000;
-          const query = `
-            [out:json][timeout:15];
-            node["amenity"="pharmacy"](around:${radius},${lat},${lng});
-            out body;
-          `;
-
+          const query = `[out:json][timeout:15];node["amenity"="pharmacy"](around:${radius},${lat},${lng});out body;`;
           const data = await fetchOverpass(query);
           const pharmacies = data.elements || [];
-
-          if (pharmacies.length === 0) {
-            pharmacyStatus.textContent = `😕 Аптеки в радиусе 2 км от «${label}» не найдены.`;
-          } else {
-            pharmacyStatus.textContent = `Найдено аптек: ${pharmacies.length} (${label})`;
-          }
-
-          const withDistance = pharmacies.map(p => ({
-            ...p,
-            distance: haversine(lat, lng, p.lat, p.lon)
-          })).sort((a, b) => a.distance - b.distance);
-
+          if (pharmacies.length === 0) pharmacyStatus.textContent = `😕 Аптеки в радиусе 2 км от «${label}» не найдены.`;
+          else pharmacyStatus.textContent = `Найдено аптек: ${pharmacies.length} (${label})`;
+          const withDistance = pharmacies.map(p => ({ ...p, distance: haversine(lat, lng, p.lat, p.lon) })).sort((a, b) => a.distance - b.distance);
           withDistance.forEach(p => {
             const name = p.tags?.name || 'Аптека';
             const dist = Math.round(p.distance);
             addMarker(p.lat, p.lon, name, dist);
-
             const item = document.createElement('div');
             item.className = 'pharmacy-item';
-            item.innerHTML = `
-              <div class="info">
-                <div class="name">${name}</div>
-                <div class="distance">${dist} м от центра поиска</div>
-              </div>
-              <button class="btn-route" data-lat="${p.lat}" data-lng="${p.lon}">Маршрут</button>
-            `;
+            item.innerHTML = `<div class="info"><div class="name">${name}</div><div class="distance">${dist} м от центра поиска</div></div><button class="btn-route" data-lat="${p.lat}" data-lng="${p.lon}">Маршрут</button>`;
             item.querySelector('.btn-route').addEventListener('click', function() {
-              const dlat = this.dataset.lat;
-              const dlng = this.dataset.lng;
-              const url = `https://www.google.com/maps/dir/?api=1&destination=${dlat},${dlng}`;
-              if (tg) {
-                tg.openLink(url);
-              } else {
-                window.open(url, '_blank');
-              }
+              const url = `https://www.google.com/maps/dir/?api=1&destination=${this.dataset.lat},${this.dataset.lng}`;
+              if (tg) tg.openLink(url); else window.open(url, '_blank');
             });
             pharmacyList.appendChild(item);
           });
-
-        } catch (err) {
+        } catch(err) {
           console.error(err);
           pharmacyStatus.textContent = '❌ Не удалось загрузить данные об аптеках. Проверьте соединение и попробуйте снова.';
         }
       }
 
-      // ----- Поиск по GPS -----
       findBtn.addEventListener('click', function() {
         ensureMapInitialized();
-
-        if (!navigator.geolocation) {
-          pharmacyStatus.textContent = '❌ Геолокация не поддерживается вашим браузером.';
-          return;
-        }
-
+        if (!navigator.geolocation) { pharmacyStatus.textContent = '❌ Геолокация не поддерживается вашим браузером.'; return; }
         findBtn.disabled = true;
         findBtn.innerHTML = '<span class="loader"></span> Поиск...';
         pharmacyStatus.textContent = 'Определяем ваше местоположение...';
         pharmacyList.innerHTML = '';
-
         navigator.geolocation.getCurrentPosition(
           async function(position) {
-            const lat = position.coords.latitude;
-            const lng = position.coords.longitude;
-
-            try {
-              await searchPharmaciesAt(lat, lng, 'вашего местоположения');
-            } finally {
-              findBtn.disabled = false;
-              findBtn.innerHTML = '🧭 Найти аптеки рядом';
-            }
+            try { await searchPharmaciesAt(position.coords.latitude, position.coords.longitude, 'вашего местоположения'); }
+            finally { findBtn.disabled = false; findBtn.innerHTML = '🧭 Найти аптеки рядом'; }
           },
           function(error) {
             findBtn.disabled = false;
@@ -1920,61 +717,34 @@
         );
       });
 
-      // ----- Поиск по адресу через Photon -----
       async function geocodeAddress(query) {
         const url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=1';
         const response = await fetch(url);
         if (!response.ok) throw new Error('Ошибка геокодирования Photon');
         const data = await response.json();
-
         if (!data || !data.features || data.features.length === 0) return null;
-
         const feature = data.features[0];
         const coords = feature.geometry?.coordinates;
         if (!coords || coords.length < 2) return null;
-
-        const lng = coords[0];
-        const lat = coords[1];
-
+        const lng = coords[0], lat = coords[1];
         const props = feature.properties || {};
-        const nameParts = [
-          props.name,
-          props.street,
-          props.city,
-          props.state,
-          props.country
-        ].filter(Boolean);
-
-        return {
-          lat: lat,
-          lng: lng,
-          displayName: nameParts.slice(0, 3).join(', ') || query
-        };
+        const nameParts = [props.name, props.street, props.city, props.state, props.country].filter(Boolean);
+        return { lat, lng, displayName: nameParts.slice(0, 3).join(', ') || query };
       }
 
       findByAddressBtn.addEventListener('click', async function() {
         const query = addressInput.value.trim();
-        if (!query) {
-          pharmacyStatus.textContent = '⚠️ Введите город или адрес.';
-          return;
-        }
-
+        if (!query) { pharmacyStatus.textContent = '⚠️ Введите город или адрес.'; return; }
         ensureMapInitialized();
-
         findByAddressBtn.disabled = true;
         findByAddressBtn.innerHTML = '<span class="loader"></span>';
         pharmacyStatus.textContent = `Ищем «${query}»...`;
         pharmacyList.innerHTML = '';
-
         try {
           const place = await geocodeAddress(query);
-          if (!place) {
-            pharmacyStatus.textContent = `😕 Не удалось найти «${query}». Попробуйте уточнить запрос.`;
-            return;
-          }
-
+          if (!place) { pharmacyStatus.textContent = `😕 Не удалось найти «${query}». Попробуйте уточнить запрос.`; return; }
           await searchPharmaciesAt(place.lat, place.lng, place.displayName);
-        } catch (err) {
+        } catch(err) {
           console.error(err);
           pharmacyStatus.textContent = '❌ Ошибка при поиске по адресу. Проверьте соединение.';
         } finally {
@@ -1983,9 +753,7 @@
         }
       });
 
-      // ----- Инициализация -----
       renderFavorites();
-
     })();
   </script>
 </body>
