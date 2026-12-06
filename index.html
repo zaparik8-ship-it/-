@@ -518,6 +518,7 @@
       // ===== Карта =====
       let map = null;
       let mapMarkers = [];
+      let markerGroup = null;
       const findBtn = document.getElementById('findPharmaciesBtn');
       const pharmacyStatus = document.getElementById('pharmacyStatus');
       const pharmacyList = document.getElementById('pharmacyList');
@@ -541,12 +542,20 @@
         if (!map) ensureMapInitialized();
         if (map) { map.setView([lat, lng], zoom || 15); setTimeout(() => map.invalidateSize(), 50); }
       }
-      function clearMarkers() { if (!map) return; mapMarkers.forEach(m => map.removeLayer(m)); mapMarkers = []; }
-      function addMarker(lat, lng, name, distance) {
+      function clearMarkers() {
         if (!map) return;
-        const marker = L.marker([lat, lng]).addTo(map);
+        mapMarkers.forEach(m => map.removeLayer(m));
+        mapMarkers = [];
+        markerGroup = null;
+      }
+      function addMarker(lat, lng, name, distance) {
+        if (!map) return null;
+        if (!markerGroup) markerGroup = L.featureGroup().addTo(map);
+        const marker = L.marker([lat, lng]);
         marker.bindPopup(`<b>${name}</b><br>${distance} м`);
+        markerGroup.addLayer(marker);
         mapMarkers.push(marker);
+        return marker;
       }
       function haversine(lat1, lon1, lat2, lon2) {
         const R = 6371000;
@@ -556,7 +565,7 @@
         return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
       }
 
-      // ===== Overpass: официальный сервер, полный URL с encodeURIComponent, таймаут 10 с =====
+      // ===== Overpass: официальный сервер, encodeURIComponent, таймаут 10 с =====
       async function fetchOverpassOfficial(query) {
         const url = 'https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(query);
         const controller = new AbortController();
@@ -572,51 +581,52 @@
         }
       }
 
-      // ===== Photon fallback: строго внутри bbox (delta=0.025 ~ 2.5 км) =====
+      // ===== Photon fallback: два параллельных запроса (q=аптека и q=pharmacy) в bbox ±0.03 =====
       async function fetchPhotonInBbox(lat, lng) {
-        const delta = 0.025;
-        const minLng = (lng - delta).toFixed(6);
-        const minLat = (lat - delta).toFixed(6);
-        const maxLng = (lng + delta).toFixed(6);
-        const maxLat = (lat + delta).toFixed(6);
-        const bbox = `${minLng},${minLat},${maxLng},${maxLat}`;
+        const d = 0.03;
+        const minLon = (lng - d).toFixed(5);
+        const minLat = (lat - d).toFixed(5);
+        const maxLon = (lng + d).toFixed(5);
+        const maxLat = (lat + d).toFixed(5);
+        const bbox = `${minLon},${minLat},${maxLon},${maxLat}`;
 
-        const queries = [
-          `https://photon.komoot.io/api/?q=pharmacy&bbox=${bbox}&limit=20`,
-          `https://photon.komoot.io/api/?bbox=${bbox}&limit=20`
+        const urls = [
+          `https://photon.komoot.io/api/?q=${encodeURIComponent('аптека')}&lat=${lat}&lon=${lng}&limit=30&bbox=${bbox}`,
+          `https://photon.komoot.io/api/?q=pharmacy&lat=${lat}&lon=${lng}&limit=30&bbox=${bbox}`
         ];
 
-        const MAX_DIST = 5000;
+        const responses = await Promise.allSettled(urls.map(u => fetch(u).then(r => r.ok ? r.json() : Promise.reject('HTTP ' + r.status)).catch(e => { console.warn('Photon запрос не удался:', e); return null; })));
+
+        const MAX_DIST = 3000;
         const seen = new Set();
         const result = [];
 
-        for (const q of queries) {
-          try {
-            const res = await fetch(q);
-            if (!res.ok) continue;
-            const data = await res.json();
-            const feats = (data && data.features) ? data.features : [];
-            feats.forEach(f => {
-              const coords = f.geometry && f.geometry.coordinates;
-              if (!coords || coords.length < 2) return;
-              const pLng = coords[0], pLat = coords[1];
-              const dist = haversine(lat, lng, pLat, pLng);
-              if (dist > MAX_DIST) return;
-              const key = pLat.toFixed(5) + ',' + pLng.toFixed(5);
-              if (seen.has(key)) return;
-              seen.add(key);
-              const props = f.properties || {};
-              result.push({
-                name: props.name || props.street || 'Аптека',
-                lat: pLat,
-                lng: pLng,
-                distance: dist
-              });
+        responses.forEach(res => {
+          if (res.status !== 'fulfilled' || !res.value) return;
+          const feats = res.value.features || [];
+          feats.forEach(f => {
+            const coords = f.geometry && f.geometry.coordinates;
+            if (!coords || coords.length < 2) return;
+            const pLng = coords[0], pLat = coords[1];
+            const dist = haversine(lat, lng, pLat, pLng);
+            if (dist > MAX_DIST) return;
+            const key = pLat.toFixed(5) + ',' + pLng.toFixed(5);
+            if (seen.has(key)) return;
+            seen.add(key);
+            const props = f.properties || {};
+            const street = props.street || '';
+            const housenumber = props.housenumber || '';
+            const addr = [street, housenumber].filter(Boolean).join(' ');
+            result.push({
+              name: props.name || 'Аптека',
+              address: addr,
+              lat: pLat,
+              lng: pLng,
+              distance: dist
             });
-          } catch (e) {
-            console.warn('Photon запрос не удался:', q, e);
-          }
-        }
+          });
+        });
+
         return result.sort((a, b) => a.distance - b.distance);
       }
 
@@ -629,8 +639,9 @@
         pharmacyStatus.textContent = `Ищем аптеки рядом с «${label}»...`;
 
         let pharmacies = [];
+        let source = '';
 
-        // Шаг 1: официальный Overpass, радиус 2000 м, таймаут 10 с
+        // Шаг 1: официальный Overpass
         try {
           const query = `[out:json][timeout:10];(node["amenity"="pharmacy"](around:2000,${lat},${lng});way["amenity"="pharmacy"](around:2000,${lat},${lng}););out center;`;
           const data = await fetchOverpassOfficial(query);
@@ -641,8 +652,12 @@
               const pLng = el.lon ?? el.center?.lon;
               if (pLat == null || pLng == null) return null;
               const tags = el.tags || {};
+              const street = tags['addr:street'] || '';
+              const housenumber = tags['addr:housenumber'] || '';
+              const addr = [street, housenumber].filter(Boolean).join(' ');
               return {
-                name: tags.name || tags['name:ru'] || tags['name:en'] || 'Аптека',
+                name: tags.name || 'Аптека',
+                address: addr,
                 lat: pLat,
                 lng: pLng,
                 distance: haversine(lat, lng, pLat, pLng)
@@ -650,14 +665,16 @@
             })
             .filter(Boolean)
             .sort((a, b) => a.distance - b.distance);
+          if (pharmacies.length > 0) source = 'Overpass';
         } catch (e) {
           console.warn('Overpass недоступен, переключаемся на Photon:', e);
         }
 
-        // Шаг 2: Photon fallback внутри bbox (delta=0.025)
+        // Шаг 2: Photon fallback
         if (pharmacies.length === 0) {
-          pharmacyStatus.textContent = `Overpass не ответил, ищем через Photon...`;
+          pharmacyStatus.textContent = `Overpass не дал результатов, ищем через Photon...`;
           pharmacies = await fetchPhotonInBbox(lat, lng);
+          if (pharmacies.length > 0) source = 'Photon';
         }
 
         if (pharmacies.length === 0) {
@@ -665,20 +682,20 @@
           return;
         }
 
-        pharmacyStatus.textContent = `Найдено аптек: ${pharmacies.length} (${label})`;
+        pharmacyStatus.textContent = `Найдено аптек: ${pharmacies.length} (${source}${source ? ', ' : ''}${label})`;
 
-        const boundsPoints = [];
         pharmacies.forEach(p => {
           const dist = Math.round(p.distance);
           addMarker(p.lat, p.lng, p.name, dist);
-          boundsPoints.push([p.lat, p.lng]);
 
           const item = document.createElement('div');
           item.className = 'pharmacy-item';
+          const addrHtml = p.address ? `<div class="distance">${p.address}</div>` : '';
           item.innerHTML = `
             <div class="info">
               <div class="name">${p.name}</div>
               <div class="distance">${dist} м от центра поиска</div>
+              ${addrHtml}
             </div>
             <button class="btn-route" data-lat="${p.lat}" data-lng="${p.lng}">Маршрут</button>
           `;
@@ -689,10 +706,9 @@
           pharmacyList.appendChild(item);
         });
 
-        boundsPoints.push([lat, lng]);
-        if (map) {
-          const bounds = L.latLngBounds(boundsPoints);
-          map.fitBounds(bounds, { padding: [40, 40], maxZoom: 17 });
+        // ===== fitBounds: все маркеры в кадр =====
+        if (map && markerGroup) {
+          map.fitBounds(markerGroup.getBounds(), { padding: new L.Point(30, 30), maxZoom: 16 });
         }
       }
 
