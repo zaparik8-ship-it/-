@@ -357,7 +357,6 @@
         { name:'Симетикон (капли от колик)', inn_ru:'Симетикон', inn_en:'Simethicone', analogs:{'Европа':['Espumisan','Simethicone'],'Турция':['Espumisan','—'],'Таиланд/Азия':['Espumisan','—'],'США':['Mylicon','Gas-X'],'ОАЭ':['Espumisan','—']}, safety:'Применять при коликах у детей. Не превышать дозу.' },
         { name:'Панкреатин (капсулы)', inn_ru:'Панкреатин', inn_en:'Pancreatin', analogs:{'Европа':['Creon','Pankreatin'],'Турция':['Creon','—'],'Таиланд/Азия':['Creon','—'],'США':['Creon','Zenpep'],'ОАЭ':['Creon','—']}, safety:'Принимать во время еды. Не разжёвывать. Осторожно при панкреатите.' },
         { name:'Панкреатин + Жёлчь (таблетки)', inn_ru:'Панкреатин + Жёлчные кислоты', inn_en:'Pancreatin + Bile acids', analogs:{'Европа':['Festal','—'],'Турция':['Festal','—'],'Таиланд/Азия':['Festal','—'],'США':['—','—'],'ОАЭ':['Festal','—']}, safety:'Осторожно при заболеваниях печени и кишечной непроходимости.' },
-        { name:'Прометазин (от укачивания)', inn_ru:'Прометазин', inn_en:'Promethazine', analogs:{'Европа':['Phenergan','Promethazine'],'Турция':['Phenergan','—'],'Таиланд/Азия':['Phenergan','—'],'США':['Phenergan','—'],'ОАЭ':['Phenergan','—']}, safety:'Вызывает выраженную сонливость. Не управлять автомобилем.' },
         { name:'Циннаризин (от укачивания)', inn_ru:'Циннаризин', inn_en:'Cinnarizine', analogs:{'Европа':['Stugeron','Cinnarizine'],'Турция':['Stugeron','—'],'Таиланд/Азия':['Stugeron','—'],'США':['—','—'],'ОАЭ':['Stugeron','—']}, safety:'Вызывает сонливость. Осторожно при гипотонии.' },
         { name:'Дифенгидрамин (от укачивания)', inn_ru:'Дифенгидрамин', inn_en:'Diphenhydramine', analogs:{'Европа':['Dramamine','Diphenhydramine'],'Турция':['Dramamine','—'],'Таиланд/Азия':['Dramamine','—'],'США':['Benadryl','Dramamine'],'ОАЭ':['Dramamine','—']}, safety:'Вызывает сонливость. Не управлять автомобилем.' },
         { name:'Лидокаин (гель от ожогов)', inn_ru:'Лидокаин', inn_en:'Lidocaine', analogs:{'Европа':['Burn-jel','—'],'Турция':['Burn-jel','—'],'Таиланд/Азия':['Burn-jel','—'],'США':['Solarcaine','—'],'ОАЭ':['Burn-jel','—']}, safety:'Только для наружного применения. Не наносить на обширные участки кожи.' },
@@ -557,71 +556,95 @@
         return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
       }
 
+      // ===== Overpass: точный поиск аптек в радиусе 1500 м =====
+      async function fetchOverpass(query) {
+        const servers = [
+          'https://overpass-api.de/api/interpreter',
+          'https://overpass.kumi.systems/api/interpreter'
+        ];
+        const TIMEOUT_MS = 10000;
+        let lastError = null;
+        for (let i = 0; i < servers.length; i++) {
+          const url = servers[i] + '?data=' + encodeURIComponent(query);
+          const controller = new AbortController();
+          const t = setTimeout(() => controller.abort(), TIMEOUT_MS);
+          try {
+            const res = await fetch(url, { signal: controller.signal });
+            clearTimeout(t);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return await res.json();
+          } catch (err) {
+            clearTimeout(t);
+            lastError = err;
+            console.warn(`Overpass ${i+1}/${servers.length} (${servers[i]}) не ответил:`, err.message || err);
+          }
+        }
+        throw lastError || new Error('Все серверы Overpass недоступны');
+      }
+
       async function searchPharmaciesAt(lat, lng, label) {
         ensureMapInitialized();
         setMapView(lat, lng, 15);
         clearMarkers();
         pharmacyList.innerHTML = '';
-        pharmacyStatus.textContent = `Ищем аптеки рядом с «${label}»...`;
+        pharmacyStatus.textContent = `Ищем аптеки в радиусе 1500 м от «${label}»...`;
 
         try {
-          const url = 'https://photon.komoot.io/api/?q=pharmacy&lat=' + lat + '&lon=' + lng + '&limit=15';
-          const response = await fetch(url);
-          if (!response.ok) throw new Error('HTTP ' + response.status);
+          const query = `[out:json][timeout:10];(node["amenity"="pharmacy"](around:1500,${lat},${lng});way["amenity"="pharmacy"](around:1500,${lat},${lng}););out center;`;
+          const data = await fetchOverpass(query);
+          const elements = (data && data.elements) ? data.elements : [];
 
-          const data = await response.json();
-          const features = (data && data.features) ? data.features : [];
-
-          const pharmacies = features
-            .filter(f => {
-              const p = f.properties || {};
-              const osmKey = (p.osm_key || '').toLowerCase();
-              const osmVal = (p.osm_value || '').toLowerCase();
-              const name = (p.name || '').toLowerCase();
-              const type = (p.type || '').toLowerCase();
-              return (
-                (osmKey === 'amenity' && osmVal === 'pharmacy') ||
-                osmKey === 'pharmacy' ||
-                type === 'pharmacy' ||
-                name.includes('pharmac') ||
-                name.includes('аптек') ||
-                name.includes('eczane') ||
-                name.includes('pharmacy')
-              ) && f.geometry && f.geometry.coordinates;
-            })
-            .map(f => {
-              const coords = f.geometry.coordinates;
-              const fLng = coords[0], fLat = coords[1];
-              const props = f.properties || {};
+          const pharmacies = elements
+            .map(el => {
+              const pLat = el.lat ?? el.center?.lat;
+              const pLng = el.lon ?? el.center?.lon;
+              if (pLat == null || pLng == null) return null;
+              const tags = el.tags || {};
               return {
-                name: props.name || props.street || 'Аптека',
-                lat: fLat, lng: fLng,
-                distance: haversine(lat, lng, fLat, fLng)
+                name: tags.name || tags['name:ru'] || tags['name:en'] || 'Аптека',
+                lat: pLat,
+                lng: pLng,
+                distance: haversine(lat, lng, pLat, pLng)
               };
             })
+            .filter(Boolean)
             .sort((a, b) => a.distance - b.distance);
 
           if (pharmacies.length === 0) {
-            pharmacyStatus.textContent = `😕 Аптеки рядом с «${label}» не найдены. Попробуйте поиск по адресу или другое место.`;
+            pharmacyStatus.textContent = `😕 Аптеки в радиусе 1500 м от «${label}» не найдены.`;
             return;
           }
 
           pharmacyStatus.textContent = `Найдено аптек: ${pharmacies.length} (${label})`;
 
+          const boundsPoints = [];
           pharmacies.forEach(p => {
             const dist = Math.round(p.distance);
             addMarker(p.lat, p.lng, p.name, dist);
+            boundsPoints.push([p.lat, p.lng]);
+
             const item = document.createElement('div');
             item.className = 'pharmacy-item';
             item.innerHTML = `
-              <div class="info"><div class="name">${p.name}</div><div class="distance">${dist} м от центра поиска</div></div>
-              <button class="btn-route" data-lat="${p.lat}" data-lng="${p.lng}">Маршрут</button>`;
+              <div class="info">
+                <div class="name">${p.name}</div>
+                <div class="distance">${dist} м от центра поиска</div>
+              </div>
+              <button class="btn-route" data-lat="${p.lat}" data-lng="${p.lng}">Маршрут</button>
+            `;
             item.querySelector('.btn-route').addEventListener('click', function() {
               const url = `https://www.google.com/maps/dir/?api=1&destination=${this.dataset.lat},${this.dataset.lng}`;
               if (tg) tg.openLink(url); else window.open(url, '_blank');
             });
             pharmacyList.appendChild(item);
           });
+
+          boundsPoints.push([lat, lng]);
+          if (map) {
+            const bounds = L.latLngBounds(boundsPoints);
+            map.fitBounds(bounds, { padding: [40, 40], maxZoom: 17 });
+          }
+
         } catch (err) {
           console.error(err);
           pharmacyStatus.textContent = '❌ Не удалось загрузить данные об аптеках. Проверьте соединение и попробуйте снова.';
