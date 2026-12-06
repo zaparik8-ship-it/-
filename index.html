@@ -1685,7 +1685,6 @@
           btn.classList.toggle('active', btn.dataset.tab === tabId);
         });
 
-        // Инициализируем карту при первом открытии вкладки «Аптеки»
         if (tabId === TAB_PHARMACIES) {
           ensureMapInitialized();
         }
@@ -1710,14 +1709,12 @@
       const addressInput = document.getElementById('addressInput');
       const findByAddressBtn = document.getElementById('findByAddressBtn');
 
-      // Центр по умолчанию (Москва) — чтобы карта сразу отрисовалась
       const DEFAULT_CENTER = [55.751244, 37.618423];
       const DEFAULT_ZOOM = 4;
 
-      // Инициализация карты "по требованию" и принудительно
+      // Инициализация карты "по требованию"
       function ensureMapInitialized() {
         if (map) {
-          // Если карта уже есть — просто пересчитываем размеры (актуально при переключении вкладок)
           setTimeout(() => map.invalidateSize(), 50);
           return;
         }
@@ -1727,12 +1724,13 @@
             attributionControl: true
           }).setView(DEFAULT_CENTER, DEFAULT_ZOOM);
 
-          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '© OpenStreetMap contributors',
+          // ==== ИЗМЕНЕНИЕ 1: CartoDB Positron вместо OSM ====
+          L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '© OpenStreetMap contributors, © CARTO',
+            subdomains: 'abcd',
             maxZoom: 19
           }).addTo(map);
 
-          // Небольшая задержка, чтобы контейнер получил размеры
           setTimeout(() => map.invalidateSize(), 100);
         } catch (e) {
           console.warn('Не удалось инициализировать карту:', e);
@@ -1770,6 +1768,53 @@
         return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
       }
 
+      // ==== ИЗМЕНЕНИЕ 2: Overpass с резервным сервером и таймаутом ====
+      async function fetchOverpass(query) {
+        // Основной и резервный серверы
+        const servers = [
+          'https://overpass-api.de/api/interpreter',
+          'https://overpass.kumi.systems/api/interpreter'
+        ];
+
+        // Общий таймаут на каждый сервер — 10 секунд
+        const PER_SERVER_TIMEOUT_MS = 10000;
+
+        let lastError = null;
+
+        for (let i = 0; i < servers.length; i++) {
+          const base = servers[i];
+          const url = base + '?data=' + encodeURIComponent(query);
+
+          // AbortController для ограничения времени запроса
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), PER_SERVER_TIMEOUT_MS);
+
+          try {
+            const response = await fetch(url, { signal: controller.signal });
+            clearTimeout(timeoutId);
+
+            if (!response.ok) {
+              throw new Error(`HTTP ${response.status} от ${base}`);
+            }
+            return await response.json();
+          } catch (err) {
+            clearTimeout(timeoutId);
+            lastError = err;
+
+            // Если пользователь не прерывал — пробуем следующий сервер
+            const isAbort = err.name === 'AbortError';
+            console.warn(
+              `Overpass сервер ${i + 1}/${servers.length} (${base}) не ответил${isAbort ? ' за 10 с' : ''}:`,
+              err.message || err
+            );
+            // Продолжаем цикл — пробуем следующий сервер
+          }
+        }
+
+        // Все серверы не ответили
+        throw lastError || new Error('Все серверы Overpass недоступны');
+      }
+
       // ----- Общая функция поиска аптек по координатам -----
       async function searchPharmaciesAt(lat, lng, label) {
         ensureMapInitialized();
@@ -1785,11 +1830,8 @@
             node["amenity"="pharmacy"](around:${radius},${lat},${lng});
             out body;
           `;
-          const url = 'https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(query);
-          const response = await fetch(url);
-          if (!response.ok) throw new Error('Ошибка запроса');
-          const data = await response.json();
 
+          const data = await fetchOverpass(query);
           const pharmacies = data.elements || [];
 
           if (pharmacies.length === 0) {
@@ -1832,7 +1874,7 @@
 
         } catch (err) {
           console.error(err);
-          pharmacyStatus.textContent = '❌ Не удалось загрузить данные об аптеках. Попробуйте позже.';
+          pharmacyStatus.textContent = '❌ Не удалось загрузить данные об аптеках. Проверьте соединение и попробуйте снова.';
         }
       }
 
@@ -1878,9 +1920,8 @@
         );
       });
 
-      // ----- Поиск по адресу через Photon (komoot.io) -----
+      // ----- Поиск по адресу через Photon -----
       async function geocodeAddress(query) {
-        // Photon API: https://photon.komoot.io/api/?q=...&limit=1
         const url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=1';
         const response = await fetch(url);
         if (!response.ok) throw new Error('Ошибка геокодирования Photon');
@@ -1892,11 +1933,9 @@
         const coords = feature.geometry?.coordinates;
         if (!coords || coords.length < 2) return null;
 
-        // Photon возвращает [lon, lat]
         const lng = coords[0];
         const lat = coords[1];
 
-        // Составляем читаемое название из свойств
         const props = feature.properties || {};
         const nameParts = [
           props.name,
@@ -1946,10 +1985,6 @@
 
       // ----- Инициализация -----
       renderFavorites();
-
-      // Инициализируем карту сразу, чтобы при открытии вкладки она была готова
-      // (но т.к. контейнер во вкладке "Аптеки" скрыт, делаем это при переключении)
-      // На случай, если пользователь сразу откроет вкладку — ensureMapInitialized вызовется в switchTab.
 
     })();
   </script>
